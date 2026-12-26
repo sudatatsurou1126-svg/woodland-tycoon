@@ -296,6 +296,39 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 #bootMsg .bootNote{font-size:13px;color:#e6f2df;margin-top:12px;text-align:left}
 #bootDetail{font-size:12px;color:#ffd9a8;margin-top:10px;word-break:break-all}
 </style>
+<style>/* ===== チュートリアル ===== */
+#cornerBtns{align-items:flex-end}
+#cornerBtns #tutorialBtn{width:auto;height:40px;border-radius:20px;padding:0 13px;font-size:13px;letter-spacing:.02em;white-space:nowrap}
+body.inTown #cornerBtns #tutorialBtn{border-radius:8px}
+#tutorialOverlay{position:fixed;inset:0;z-index:35;display:grid;place-items:center;padding:14px;padding-bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:rgba(10,22,16,.66);touch-action:auto}
+#tutorialOverlay[hidden]{display:none}
+#tutorialCard{width:min(440px,100%);max-height:92dvh;overflow-y:auto;touch-action:pan-y;background:linear-gradient(180deg,#33573f,#1c3326);border:2px solid #d9b96a;border-radius:20px;padding:20px 20px 16px;box-shadow:0 22px 54px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18);text-align:center;color:#fff}
+body:not(.inTown) #tutorialCard{background:linear-gradient(180deg,var(--start1,#33587e),var(--start2,#1e3a5c));border-color:var(--startBorder,#bfe0f7)}
+body.inTown #tutorialCard{background:linear-gradient(165deg,rgba(36,47,57,.98),rgba(24,32,40,.98));border:1px solid rgba(196,212,224,.35);border-radius:10px}
+#tutorialIcon{font-size:44px;line-height:1.15}
+#tutorialStepLabel{font-size:12px;font-weight:800;color:#ffe9a8;letter-spacing:.08em;margin-top:4px}
+body.inTown #tutorialStepLabel{color:#d8b36a}
+#tutorialTitle{font-size:22px;line-height:1.35;color:#ffe9a8;margin:6px 0 10px}
+body.inTown #tutorialTitle{color:#ecd9a8}
+#tutorialBody{text-align:left;font-size:14.5px;line-height:1.8;background:rgba(0,0,0,.18);border-radius:12px;padding:12px 15px;min-height:118px}
+#tutorialBody b{color:#ffe9a8}
+#tutorialDots{display:flex;justify-content:center;gap:6px;margin:14px 0 12px}
+#tutorialDots span{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.3);transition:transform .2s,background .2s}
+#tutorialDots span.on{background:#ffd96a;transform:scale(1.25)}
+.tutNav{display:flex;gap:8px}
+.tutNav button{min-height:50px;border-radius:13px;font:inherit;font-weight:900;touch-action:manipulation;cursor:pointer}
+#tutorialSkip{flex:0 0 auto;padding:0 14px;border:1.5px solid rgba(255,255,255,.4);background:transparent;color:#e6f2df;font-size:13px}
+#tutorialBack{flex:0 0 76px;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:14px}
+#tutorialBack[hidden]{display:none}
+#tutorialNext{flex:1;border:0;color:#3b2a18;background:linear-gradient(#ffe9a8,#eec25e);box-shadow:0 4px 0 #9a7438;font-size:16px}
+body:not(.inTown) #tutorialNext{background:linear-gradient(180deg,var(--btn1,#5ed45e),var(--btn2,#2fae3f));color:#fff;box-shadow:0 4px 0 var(--btnShadow,#1e7d2e);text-shadow:0 1px 2px rgba(0,50,20,.45)}
+body.inTown #tutorialNext{background:linear-gradient(180deg,#d8b36a,#b98d42);color:#2c2110;box-shadow:0 3px 0 #7a5c22}
+#tutorialNext:active{transform:translateY(3px);box-shadow:0 1px 0 #9a7438}
+.tutNote{margin-top:10px;font-size:11.5px;color:#cfe8c3}
+body.inTown .tutNote{color:#b9cbd8}
+@media(max-width:380px){#tutorialTitle{font-size:20px}#tutorialBody{font-size:13.5px;min-height:104px}#tutorialIcon{font-size:38px}}
+@media (prefers-reduced-motion:reduce){#tutorialDots span{transition:none}}
+</style>
 </head>
 <body>
 <div id="bootMsg" role="status"><div class="bootCard">
@@ -340,7 +373,7 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 <div id="v2buttons"><button id="worldBtn">🌍 ワールド</button><button id="autoBtn">⚙ 自動化</button></div>
 <div id="overlay" hidden><div id="dialog"><span id="liveBadge">● 進行中</span><h2 id="dialogTitle"></h2><div id="dialogCoin" aria-live="polite"></div><div id="dialogBody"></div><button id="closeDialog">閉じる ×</button></div></div>
 <div id="saveWarning" hidden>⚠ 保存に失敗しました。</div>
-<div id="cornerBtns"><button id="helpBtn" aria-label="遊び方">？</button><button id="soundBtn" aria-label="効果音設定">🔊</button></div>
+<div id="cornerBtns"><button id="tutorialBtn" aria-label="チュートリアルを見返す">🎓 チュートリアル</button><button id="helpBtn" aria-label="遊び方">？</button><button id="soundBtn" aria-label="効果音設定">🔊</button></div>
 <div id="startOverlay" hidden><div id="startCard" role="dialog" aria-modal="true" aria-labelledby="startTitle">
 <h1 id="startTitle">🌲 WOODLAN<br>TYCOON</h1>
 <p class="sub" id="startSub">小さな森から始めて、家具工房を大きく育てよう。<br>土地を広げ、新しい森を開いていこう。</p>
@@ -373,6 +406,15 @@ button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
 </div>
 <button id="startBtn">はじめる</button>
 <p class="save">進行は自動で保存されます。</p>
+</div></div>
+<div id="tutorialOverlay" hidden><div id="tutorialCard" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
+<div id="tutorialIcon" aria-hidden="true">🌲</div>
+<div id="tutorialStepLabel"></div>
+<h2 id="tutorialTitle"></h2>
+<div id="tutorialBody"></div>
+<div id="tutorialDots" aria-hidden="true"></div>
+<div class="tutNav"><button id="tutorialSkip">スキップ</button><button id="tutorialBack">← 戻る</button><button id="tutorialNext">次へ →</button></div>
+<p class="tutNote">右上の「🎓 チュートリアル」ボタンで、いつでも見返せるよ。</p>
 </div></div>
 <div id="toasts"></div>
 <button id="reset">最初から</button>
@@ -615,7 +657,7 @@ const S = {
    latestOwned:null, // 最後に運営権を取得した業態（取得済みの中で唯一、納品依頼が来る店）
    rights:Object.fromEntries(CFG.city.clients.map(c=>[c.id,{amtLv:0,intLv:0,timer:0}])),
    final:null,hegemonyBought:false,cleared:false},
-  inTown:false, returnArea:1
+  inTown:false, returnArea:1, tutorialDone:false // チュートリアル完了（スキップ含む）後は自動表示しない
 };
 const player = { x: 700, y: 900, vx: 0, vy: 0, faceX: 1, faceY: 0, walk: 0, moving: false, action: null, chopT: 0, tree: null, dustT: 0 };
 const cam = { x: player.x, y: player.y };
@@ -643,9 +685,9 @@ function plotOf(x,y){if(y>=650||(x>=500&&x<900))return 'base';const west=x<500,i
 function allowed(area,x,y){return owned(area,plotOf(x,y));}
 function plotAdjacent(id){const n=Number(id.slice(1));return n===1||owned(S.area,id[0]+(n-1));}
 function advanceReady(t){if(t<=1||!CFG.worlds[t])return t===1;return S.unlocked.includes(t-1)&&['base',...plotIds].every(id=>S.plots[t-1].includes(id));}
-let modal=false,saveBlocked=false,resetArm=0,noSave=false,startShown=false,startFirst=false;
+let modal=false,saveBlocked=false,resetArm=0,noSave=false,startShown=false,startFirst=false,tutorialShown=false,tutorialFirst=false,tutorialStep=0;
 // メニュー表示中もプレイは止めない。初回ガイド表示中だけプレイヤーを止める
-const playerPaused=()=> (startShown&&startFirst)||introActive||endingActive;
+const playerPaused=()=> (startShown&&startFirst)||tutorialShown||introActive||endingActive;
 function speedTime(k,lv){const b=CFG.products[k].seconds,m=CFG.speedMax;if(lv>=m)return CFG.speedMin;if(lv<=0)return b;return b*Math.pow(CFG.speedMin/b,lv/m);}
 const timeFor=k=>speedTime(k,S.prodUp[k].speed);
 // 家具の製造強化費の係数。古代樹の森（第5ワールド）の家具は、第4ワールドで最も高い家具の強化費の10倍を下限とする
@@ -912,7 +954,7 @@ function buyPlotTap(id, wx, wy) {
   updateHUD();
 }
 function handleCanvasTap(cx, cy) {
-  if (startShown) return;
+  if (startShown||tutorialShown) return;
   if (S.inTown) {
     const wx = cam.x + (cx - VW / 2) / ZOOM, wy = cam.y + (cy - VH / 2) / ZOOM;
     const W=TOWN_WAREHOUSE;
@@ -973,7 +1015,7 @@ if(!window.PointerEvent){
   canvas.addEventListener('touchcancel',()=>{joy.id=null;joy.dx=joy.dy=0;});
 }
 const keys = {};
-window.addEventListener('keydown', e => { if(startShown)return; if(e.target&&/SELECT|INPUT|TEXTAREA/.test(e.target.tagName||''))return; keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+window.addEventListener('keydown', e => { if(startShown||tutorialShown)return; if(e.target&&/SELECT|INPUT|TEXTAREA/.test(e.target.tagName||''))return; keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; endJoy(); });
 const inDialog=e=>e.target&&e.target.closest&&e.target.closest('#dialog');
@@ -1709,7 +1751,7 @@ function returnToForestFromExit(){
   updateHUD();
 }
 function checkExit(){
-  if(startShown||introActive||endingActive||performance.now()<exitGraceUntil)return;
+  if(startShown||tutorialShown||introActive||endingActive||performance.now()<exitGraceUntil)return;
   const ex=S.inTown?TOWN_EXIT:EXIT_POS;
   if(dist(player.x,player.y,ex.x,ex.y)>58)return;
   if(S.inTown)returnToForestFromExit();
@@ -3807,7 +3849,7 @@ function deliverCandidate(){
 function updateAutoDeliver(dt){
   const el=$('deliverBtn');
   const reset=()=>{deliverHold.id=null;deliverHold.t=0;};
-  if(!S.inTown||finalActive()||introActive||endingActive||startShown){el.hidden=true;reset();return;}
+  if(!S.inTown||finalActive()||introActive||endingActive||startShown||tutorialShown){el.hidden=true;reset();return;}
   const o=deliverCandidate();
   if(!o){el.hidden=true;reset();return;}
   const cl=clientOf(o.client),have=S.city.stock[o.product]||0;
@@ -3859,7 +3901,7 @@ function load(){
  if(raw!==null){try{d=JSON.parse(raw);if(!d||d.version!==11||!d.city||!d.mill||!d.tools||!d.inventory||!d.areaWorkers||!d.plots||!d.artisan)throw Error('invalid');}catch(e){blockSave('⚠ このバージョンのセーブが破損しています。上書き・自動移行を停止しました。');return false;}}
  if(!d)return false;
  const num=(v,def=0)=>Number.isFinite(v)&&v>=0?Math.floor(v):def;
- for(const k of ['money','xp','log','plank','quest'])S[k]=num(d[k],S[k]);S.level=Math.max(1,num(d.level,1));
+ for(const k of ['money','xp','log','plank','quest'])S[k]=num(d[k],S[k]);S.level=Math.max(1,num(d.level,1));S.tutorialDone=!!d.tutorialDone;
  for(const k in S.up)S.up[k]=Math.min(UPS[k].max,num(d.up&&d.up[k]));for(const k in S.total)S.total[k]=num(d.total&&d.total[k]);
  if(kind==='old'){S.inventory.stool=num(d.furn);S.areaWorkers[1]=Math.min(UPS.worker.max,S.up.worker);S.worldUp[1].equip=Math.min(30,S.up.equip);S.worldUp[1].cap=Math.min(UPS.cap.max,S.up.cap);}
  else{
@@ -3925,12 +3967,62 @@ function showStart(first,mode){
   try{$('startBtn').focus({preventScroll:true});}catch(e){}
 }
 function hideStart(){startShown=false;startFirst=false;$('startOverlay').hidden=true;modal=!!menuWhich;ensureAudio();}
+
+// ================= チュートリアル =================
+// 初回ゲーム開始時に自動表示し、スキップ／完了したら二度と自動表示しない（S.tutorialDoneを保存）。
+// 右上の「🎓 チュートリアル」ボタンでいつでも見返せる。
+// 街編はサプライズ：進出して街編が始まるまで、チュートリアルにも街編のことは一切出さない
+function tutorialSteps(){
+  const steps=[
+    {icon:'🌲',title:'ようこそ！森の事業を育てよう',body:'<b>'+document.title+'</b> は、木を切って家具を作って売る、森の経営ゲームだよ。<br><br>🪓 木を切る → 🪚 製材所 → 🪑 工房 → 💰 市場で販売<br><br>稼いだコインで土地を広げ、新しい森を開いていこう。'},
+    {icon:'🪓',title:'移動して、木を切ろう',body:'画面を<b>スワイプ</b>すると移動できるよ（PCは <b>WASD / 矢印キー</b>）。<br><br>木に近づくと、自動で斧を振って<b>丸太</b>がたまるよ。森では右上の表示で、丸太・板材・家具の数を確認できるよ。'},
+    {icon:'🪚',title:'製材所で板材にしよう',body:'丸太を持って<b>製材所</b>に近づくと、自動で<b>板材</b>になるよ。<br><br>運べる丸太の上限は、右下の「⬆ 強化」で増やせるよ。いっぱいになったら製材所へ戻ろう。'},
+    {icon:'🪑',title:'工房で家具を作ろう',body:'板材を持って<b>工房</b>に近づくと、家具が自動で作られるよ。最初は<b>木製スツール</b>だよ。<br><br>工房を<b>タップ</b>すると、新しい家具の開発や、職人を雇うメニューが開くよ。'},
+    {icon:'💰',title:'市場で売って、広げよう',body:'家具を持って<b>市場</b>に近づくと、まとめて売れて<b>コイン</b>になるよ。<br><br>・未開拓の土地をタップ → 購入して森を拡大<br>・右下「⬆ 強化」→ 作業員雇用・各種強化<br>・左下「🌍 ワールド」「⚙ 自動化」→ 進出と自動化'}
+  ];
+  if(S.city.introDone){
+    steps.push({icon:'🏘',title:'街編：依頼を受けて届けよう',body:'森で作った家具は、<b>📦家具倉庫</b>へ自動で運ばれるよ。<br><br>「📋 依頼」で受注して、店の前で<b>⏱0.5秒</b>止まると自動で納品され、<b>◈ルム</b>がもらえるよ。'});
+    steps.push({icon:'🏛',title:'街編：店を増やして運営しよう',body:'「🏛 運営」で店を解放したり、納品実績を満たして<b>運営権</b>を取得すると、自動で収益が入るよ。強化は◈ルムだけでできるよ。<br><br>「🗺 地図」で目的地を確認できるよ。南端中央の出口から🌲森へ戻れるよ。'});
+  }
+  steps.push({icon:'🎓',title:'あとは自由に進めよう',body:'メニューを開いている間も、自分の作業や作業員は止まらないよ。空いた画面をスワイプすれば移動もできるよ。<br><br>進行は<b>自動で保存</b>されるよ。このチュートリアルは右上の<b>「🎓 チュートリアル」</b>ボタンでいつでも見返せるよ。<br><br>'+(S.inTown?'まずは「📋 依頼」を受けてみよう！':'まずは木を切ってみよう！')});
+  return steps;
+}
+let tutorialList=[];
+function renderTutorialStep(){
+  const st=tutorialList[tutorialStep];if(!st)return;
+  $('tutorialIcon').textContent=st.icon;
+  $('tutorialStepLabel').textContent='チュートリアル '+(tutorialStep+1)+' / '+tutorialList.length;
+  $('tutorialTitle').textContent=st.title;
+  $('tutorialBody').innerHTML=st.body;
+  $('tutorialDots').innerHTML=tutorialList.map(function(_,i){return '<span class="'+(i===tutorialStep?'on':'')+'"></span>';}).join('');
+  $('tutorialBack').hidden=tutorialStep===0;
+  $('tutorialNext').textContent=tutorialStep===tutorialList.length-1?(tutorialFirst?'はじめる ▶':'閉じる'):'次へ →';
+  $('tutorialCard').scrollTop=0;
+}
+function showTutorial(first){
+  if(tutorialShown||startShown||introActive||endingActive)return;
+  tutorialList=tutorialSteps();tutorialStep=0;tutorialShown=true;tutorialFirst=!!first;modal=true;endJoy();for(const k in keys)keys[k]=false;
+  $('tutorialOverlay').hidden=false;renderTutorialStep();
+  try{$('tutorialNext').focus({preventScroll:true});}catch(e){}
+}
+function finishTutorial(){
+  tutorialShown=false;tutorialFirst=false;$('tutorialOverlay').hidden=true;modal=!!menuWhich;
+  if(!S.tutorialDone){S.tutorialDone=true;save();}
+  ensureAudio();
+}
+function tutorialNextStep(){if(tutorialStep<tutorialList.length-1){tutorialStep++;renderTutorialStep();}else finishTutorial();}
+onTap($('tutorialNext'),tutorialNextStep);
+onTap($('tutorialBack'),function(){if(tutorialStep>0){tutorialStep--;renderTutorialStep();}});
+onTap($('tutorialSkip'),finishTutorial);
+onTap($('tutorialBtn'),function(){if(!tutorialShown&&!startShown)showTutorial(false);});
 onTap($('startBtn'),hideStart);
-onTap($('helpBtn'),()=>{if(!startShown)showStart(false);});
+onTap($('helpBtn'),()=>{if(!startShown&&!tutorialShown)showStart(false);});
 updateSoundBtn();
-onTap($('soundBtn'),()=>{if(!startShown&&menuWhich!=='sound')openMenu('sound');});
+onTap($('soundBtn'),()=>{if(!startShown&&!tutorialShown&&menuWhich!=='sound')openMenu('sound');});
 window.addEventListener('keydown',e=>{
-  if(e.code==='Escape'){if(startShown)hideStart();else if(modal)closeMenu();}
+  if(e.code==='Escape'){if(tutorialShown)finishTutorial();else if(startShown)hideStart();else if(modal)closeMenu();}
+  else if(tutorialShown&&e.code==='ArrowRight')tutorialNextStep();
+  else if(tutorialShown&&e.code==='ArrowLeft'&&tutorialStep>0){tutorialStep--;renderTutorialStep();}
   else if(e.code==='Enter'&&startShown)hideStart();
 });
 canvas.addEventListener('pointerdown',()=>ensureAudio(),{once:true});
@@ -3959,7 +4051,7 @@ else if(checkFinalStart(S))save();
 updateHUD();updateFinalUI();
 if(S.city.hegemonyBought)startEnding();
 else if(S.city.unlocked&&!S.city.introDone&&S.city.introStage>=1)startIntro();
-else if(!loaded)showStart(true);
+else if(!S.tutorialDone)showTutorial(true); // 初回ゲーム開始時にチュートリアルを自動表示（完了後は出ない）
 else toast('おかえりなさい！');
 window.__WT_BOOTED__=true;
 const bootEl=document.getElementById('bootMsg');if(bootEl)bootEl.hidden=true;
