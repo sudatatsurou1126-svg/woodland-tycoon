@@ -329,6 +329,17 @@ body.inTown .tutNote{color:#b9cbd8}
 @media(max-width:380px){#tutorialTitle{font-size:20px}#tutorialBody{font-size:13.5px;min-height:104px}#tutorialIcon{font-size:38px}}
 @media (prefers-reduced-motion:reduce){#tutorialDots span{transition:none}}
 </style>
+<style>/* 工房：家具一覧（5行×3列）＋選択中の家具の強化状態 */
+.furnGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#dialogBody .furnCell{min-height:62px;padding:7px 4px;text-align:center;line-height:1.3}
+#dialogBody .furnCell b{display:block;font-size:13px;overflow-wrap:anywhere}
+#dialogBody .furnCell small{display:block;margin-top:3px;font-size:11px;font-weight:700;opacity:.85}
+#dialogBody .furnCell.locked{opacity:.6}
+#dialogBody .furnCell.sel{outline:3px solid #ffd96a;outline-offset:-1px;box-shadow:0 0 0 2px rgba(0,0,0,.25),0 4px 12px rgba(0,0,0,.3)}
+@media(max-width:380px){#dialogBody .furnCell b{font-size:12px}#dialogBody .furnCell small{font-size:10.5px}}
+#dialogBody input[type=range]{flex:1;min-width:110px;height:34px;accent-color:#ffd96a;touch-action:pan-x;cursor:pointer}
+#dialogBody .volVal{min-width:44px;text-align:right;font-weight:800}
+</style>
 </head>
 <body>
 <div id="bootMsg" role="status"><div class="bootCard">
@@ -370,10 +381,10 @@ body.inTown .tutNote{color:#b9cbd8}
   </div>
   <button id="shopToggle" aria-expanded="false" aria-controls="shopBtns"><b>⬆ 強化</b><span>タップで展開</span></button>
 </div>
-<div id="v2buttons"><button id="worldBtn">🌍 ワールド</button><button id="autoBtn">⚙ 自動化</button></div>
+<div id="v2buttons"><button id="worldBtn">🌍 ワールド</button><button id="autoBtn">⚙ 自動化</button><button id="workBtn">🪑 工房</button></div>
 <div id="overlay" hidden><div id="dialog"><span id="liveBadge">● 進行中</span><h2 id="dialogTitle"></h2><div id="dialogCoin" aria-live="polite"></div><div id="dialogBody"></div><button id="closeDialog">閉じる ×</button></div></div>
 <div id="saveWarning" hidden>⚠ 保存に失敗しました。</div>
-<div id="cornerBtns"><button id="tutorialBtn" aria-label="チュートリアルを見返す">🎓 チュートリアル</button><button id="helpBtn" aria-label="遊び方">？</button><button id="soundBtn" aria-label="効果音設定">🔊</button></div>
+<div id="cornerBtns"><button id="tutorialBtn" aria-label="チュートリアルを見返す">🎓 チュートリアル</button><button id="helpBtn" aria-label="遊び方">？</button><button id="soundBtn" aria-label="サウンド設定">🔊</button></div>
 <div id="startOverlay" hidden><div id="startCard" role="dialog" aria-modal="true" aria-labelledby="startTitle">
 <h1 id="startTitle">🌲 WOODLAN<br>TYCOON</h1>
 <p class="sub" id="startSub">小さな森から始めて、家具工房を大きく育てよう。<br>土地を広げ、新しい森を開いていこう。</p>
@@ -388,9 +399,9 @@ body.inTown .tutNote{color:#b9cbd8}
 ・木や建物に近づくと、作業は自動で進むよ<br>
 ・右下の「強化」をタップすると、作業員雇用・強化ボタンが開くよ<br>
 ・未開拓の土地をタップすると購入できるよ<br>
-・工房をタップすると家具・職人メニューが開くよ<br>
+・左下の「🪑 工房」か、工房をタップすると家具・職人メニューが開くよ<br>
 ・メニューを開いている間も、自分の作業や作業員は止まらないよ。空いた画面をスワイプすれば移動もできる<br>
-・右上の🔊で効果音を個別に消音できるよ
+・右上の🔊でBGM・効果音の音量や消音を設定できるよ
 </div>
 <div class="how" id="townHow" hidden>
 <b>🏘 街編の遊び方</b><br>
@@ -402,6 +413,7 @@ body.inTown .tutNote{color:#b9cbd8}
 ・📋 運営権を取った店からは依頼が来なくなるよ（最後に取った1店だけは来る）<br>
 ・⚙ 自動化の「🪑全家具同時作成＋継続供給」（🪙1兆・1回だけ）を解放すると、倉庫へずっと自動補充されるよ。それまでは、街にいる間🌲森の時間は止まるよ<br>
 ・🗺 地図で目的地を確認できるよ。南端中央の出口から🌲森へ戻れるよ<br>
+・左下の「🪑 工房」で、街にいながら家具の開発・強化ができるよ<br>
 ・街は朝→昼→夕焼け→夜と移り変わり、店を解放するほど旗・花壇・人通りが増えて賑わうよ
 </div>
 <button id="startBtn">はじめる</button>
@@ -421,6 +433,7 @@ body.inTown .tutNote{color:#b9cbd8}
 
 
 <div id="townButtons">
+<button data-town="work">🪑 工房<small>家具・職人</small></button>
 <button data-town="orders">📋 依頼<small>受注</small></button>
 <button data-town="warehouse">📦 倉庫<small>在庫・拡張</small></button>
 <button data-town="rights">🏛 運営<small>解放・収益</small></button>
@@ -817,13 +830,15 @@ function floatText(x, y, text, color) { if (floats.length < 40) floats.push({ x,
 function flyItem(from, type) { if (flyers.length < 40) flyers.push({ x: from.x, y: from.y - 50, type, t: 0 }); }
 
 // ================= 効果音 =================
-let audioCtx=null,soundOn=true;
-// 効果音の個別消音（販売完了／家具受け取り／レベルアップ）。全体のON/OFFとあわせて保存する
+let audioCtx=null,soundOn=true,bgmOn=true,bgmVol=.6;
+// 効果音の個別消音とBGM設定。全体のON/OFFとあわせて保存する
 const SOUND_KEY=SAVE_KEY+'_sound';
 const sfxMute={sale:false,craft:false,level:false};
-try{const p=JSON.parse(WTStorage.get(SOUND_KEY)||'null');if(p){soundOn=p.master!==false;for(const k in sfxMute)sfxMute[k]=!!p[k];}}catch(e){}
-function saveSoundPrefs(){try{WTStorage.set(SOUND_KEY,JSON.stringify({master:soundOn,...sfxMute}));}catch(e){}}
-function updateSoundBtn(){$('soundBtn').textContent=!soundOn?'🔇':Object.values(sfxMute).some(Boolean)?'🔉':'🔊';}
+const storeGet=k=>{try{return window.WTStorage?WTStorage.get(k):localStorage.getItem(k);}catch(e){return null;}};
+const storeSet=(k,v)=>{try{if(window.WTStorage)return WTStorage.set(k,v);localStorage.setItem(k,v);return true;}catch(e){return false;}};
+try{const p=JSON.parse(storeGet(SOUND_KEY)||'null');if(p){soundOn=p.master!==false;for(const k in sfxMute)sfxMute[k]=!!p[k];bgmOn=p.bgm!==false;if(Number.isFinite(p.bgmVol))bgmVol=clamp(p.bgmVol,0,1);}}catch(e){}
+function saveSoundPrefs(){storeSet(SOUND_KEY,JSON.stringify({master:soundOn,...sfxMute,bgm:bgmOn,bgmVol}));}
+function updateSoundBtn(){$('soundBtn').textContent=!soundOn?'🔇':(!bgmOn||Object.values(sfxMute).some(Boolean))?'🔉':'🔊';}
 const SILENT_WAV='data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
 let audioUnlocked=false;
 function ensureAudio(){if(!soundOn)return null;try{
@@ -843,6 +858,128 @@ const sfx={
  level(){if(sfxMute.level)return;[523,659,784,1046].forEach((f,i)=>tone(f,f,.16,'triangle',.07,i*.09));},
  fanfare(){[784,988,1174].forEach((f,i)=>tone(f,f,.18,'sine',.07,i*.1));}
 };
+// ================= BGM（Web Audioでその場生成。外部音源なし・オフライン可） =================
+// 森編の各ワールドと街編で曲を切り替え、移動時はフェードでつなぐ。
+// 曲データ：旋律は [小節, ステップ(8分音符0-7), MIDI音高, 長さ(ステップ)]、8小節ループ。
+const BGM_TRACKS={
+ "1":{"name":"はじまりの森","bpm":96,"voice":"pluck","melVol":0.115,"padVol":0.02,"padAttack":0.45,"bassVol":0.1,"bassLen":3.4,"bassRoots":[36,43,45,41,36,43,41,43],"bass":[[0,0],[4,7]],"chords":[[60,64,67],[59,62,67],[57,60,64],[57,60,65],[60,64,67],[59,62,67],[57,60,65],[59,62,67]],"melody":[[0,0,76,2],[0,2,79,2],[0,4,81,2],[0,6,79,2],[1,0,74,2],[1,2,76,2],[1,4,79,4],[2,0,81,2],[2,2,79,2],[2,4,76,2],[2,6,74,2],[3,0,72,2],[3,2,76,2],[3,4,77,4],[4,0,76,2],[4,2,79,2],[4,4,84,2],[4,6,81,2],[5,0,79,2],[5,2,74,2],[5,4,76,2],[5,6,74,2],[6,0,72,2],[6,2,74,2],[6,4,76,2],[6,6,77,2],[7,0,74,4],[7,4,71,2],[7,6,72,2]],"arpSteps":[0,2,4,6],"arpVol":0.032,"arpVoice":"bell"},
+ "2":{"name":"深緑の森","bpm":72,"voice":"flute","melVol":0.105,"padVol":0.024,"padAttack":0.8,"bassVol":0.095,"bassLen":4.5,"bassRoots":[38,43,38,36,38,43,45,38],"bass":[[0,0],[6,7]],"chords":[[62,65,69],[59,62,67],[62,65,69],[60,64,67],[62,65,69],[59,62,67],[57,60,64],[62,65,69]],"melody":[[0,0,74,6],[0,6,72,2],[1,0,71,4],[1,4,74,4],[2,0,77,6],[2,6,74,2],[3,0,76,4],[3,4,72,4],[4,0,74,4],[4,4,69,4],[5,0,71,6],[5,6,74,2],[6,0,76,4],[6,4,72,2],[6,6,71,2],[7,0,74,8]],"arpSteps":[2,6],"arpVol":0.02,"arpVoice":"bell"},
+ "3":{"name":"霧深き高原","bpm":64,"voice":"bell","melVol":0.11,"padVol":0.022,"padAttack":1.0,"bassVol":0.09,"bassLen":5.0,"bassRoots":[45,41,36,43,45,41,38,40],"bass":[[0,0],[4,12,0.55]],"chords":[[57,60,64],[57,60,65],[60,64,67],[59,62,67],[57,60,64],[57,60,65],[62,65,69],[59,64,68]],"melody":[[0,0,81,4],[0,4,76,4],[1,0,77,4],[1,6,81,2],[2,0,79,4],[2,4,84,4],[3,0,83,4],[3,4,79,4],[4,0,81,6],[4,6,79,2],[5,0,77,4],[5,4,76,4],[6,0,74,4],[6,4,77,4],[7,0,76,4],[7,4,71,4]],"arpSteps":[0,3,6],"arpVol":0.024,"arpVoice":"bell"},
+ "4":{"name":"紅葉の渓谷","bpm":86,"voice":"pluck","melVol":0.11,"padVol":0.021,"padAttack":0.55,"bassVol":0.1,"bassLen":3.6,"bassRoots":[43,40,36,38,43,40,45,38],"bass":[[0,0],[4,7]],"chords":[[59,62,67],[59,64,67],[60,64,67],[62,66,69],[59,62,67],[59,64,67],[57,60,64],[62,66,69]],"melody":[[0,0,79,2],[0,2,76,2],[0,4,74,2],[0,6,71,2],[1,0,76,4],[1,4,79,2],[1,6,76,2],[2,0,72,2],[2,2,76,2],[2,4,79,4],[3,0,78,2],[3,2,74,2],[3,4,69,4],[4,0,71,2],[4,2,74,2],[4,4,79,2],[4,6,81,2],[5,0,79,4],[5,4,76,4],[6,0,81,2],[6,2,79,2],[6,4,76,2],[6,6,74,2],[7,0,74,6],[7,6,71,2]],"arpSteps":[0,4],"arpVol":0.026,"arpVoice":"bell"},
+ "5":{"name":"古代樹の森","bpm":58,"voice":"bell","melVol":0.105,"padVol":0.028,"padAttack":1.3,"bassVol":0.1,"bassLen":6.0,"bassRoots":[40,36,45,47,40,43,45,47],"bass":[[0,0],[4,0,0.7]],"chords":[[59,64,67],[60,64,67],[57,60,64],[59,63,66],[59,64,67],[59,62,67],[57,60,64],[59,63,66]],"melody":[[0,0,76,8],[1,4,79,4],[2,0,81,6],[2,6,79,2],[3,0,78,8],[4,0,83,6],[4,6,79,2],[5,0,79,4],[5,4,74,4],[6,0,76,6],[6,6,72,2],[7,0,71,8]],"arpSteps":[0,4],"arpVol":0.02,"arpVoice":"bell"},
+ "town":{"name":"木工の街","bpm":112,"voice":"pluck","melVol":0.115,"padVol":0.013,"padAttack":0.35,"bassVol":0.105,"bassLen":1.8,"bassRoots":[36,41,36,43,41,36,43,36],"bass":[[0,0],[2,7],[4,12],[6,7]],"chords":[[60,64,67],[57,60,65],[60,64,67],[59,62,67],[57,60,65],[60,64,67],[59,62,67],[60,64,67]],"melody":[[0,0,72,1],[0,1,76,1],[0,2,79,2],[0,4,76,2],[0,6,79,2],[1,0,81,2],[1,2,77,2],[1,4,72,2],[1,6,77,2],[2,0,79,1],[2,1,76,1],[2,2,72,2],[2,4,74,2],[2,6,76,2],[3,0,74,2],[3,2,79,2],[3,4,83,2],[3,6,79,2],[4,0,81,2],[4,2,84,2],[4,4,81,2],[4,6,77,2],[5,0,79,2],[5,2,76,2],[5,4,72,2],[5,6,76,2],[6,0,74,1],[6,1,71,1],[6,2,74,2],[6,4,79,4],[7,0,84,2],[7,2,79,2],[7,4,76,2],[7,6,72,2]],"stabSteps":[2,6],"stabVol":0.035,"hatSteps":[1,3,5,7]}
+};
+let bgmMaster=null,bgmCur=null,bgmOverride=null,bgmGesture=false,bgmResumePending=false,bgmNoiseBuf=null;
+const bgmFreq=m=>440*Math.pow(2,(m-69)/12);
+function bgmDesiredKey(){return bgmOverride||(S.inTown?'town':String(S.area));}
+function bgmApplyGain(){if(!bgmMaster||!audioCtx)return;const v=(soundOn&&bgmOn)?bgmVol*.9:0;
+ try{bgmMaster.gain.cancelScheduledValues(audioCtx.currentTime);bgmMaster.gain.setTargetAtTime(v,audioCtx.currentTime,.06);}catch(e){}}
+function bgmEnv(dest,t,peak,attack,end){const g=audioCtx.createGain();
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,peak),t+attack);
+ g.gain.exponentialRampToValueAtTime(.0001,Math.max(t+attack+.01,end));g.connect(dest);return g;}
+function bgmOsc(t,freq,type){const o=audioCtx.createOscillator();o.type=type;o.frequency.setValueAtTime(freq,t);return o;}
+function bgmNote(dest,t,midi,dur,vol,voice){
+ const f=bgmFreq(midi);
+ if(voice==='bell'){
+  const end=t+Math.max(dur,1.6),g=bgmEnv(dest,t,vol,.008,end),o=bgmOsc(t,f,'sine');
+  o.connect(g);o.start(t);o.stop(end+.05);
+  const end2=t+Math.max(dur*.6,.7),g2=bgmEnv(dest,t,vol*.32,.005,end2),o2=bgmOsc(t,f*2.99,'sine');
+  o2.connect(g2);o2.start(t);o2.stop(end2+.05);
+ }else if(voice==='flute'){
+  const end=t+dur+.12,g=audioCtx.createGain();
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.09);
+  g.gain.setValueAtTime(vol,Math.max(t+.09,end-.14));g.gain.exponentialRampToValueAtTime(.0001,end);
+  g.connect(dest);const o=bgmOsc(t,f,'sine');o.connect(g);o.start(t);o.stop(end+.05);
+  const g2=bgmEnv(dest,t,vol*.18,.09,end),o2=bgmOsc(t,f*2,'sine');o2.connect(g2);o2.start(t);o2.stop(end+.05);
+ }else if(voice==='bass'){
+  const end=t+dur,g=bgmEnv(dest,t,vol,.012,end),o=bgmOsc(t,f,'triangle');
+  o.connect(g);o.start(t);o.stop(end+.05);
+  const g2=bgmEnv(dest,t,vol*.45,.01,end),o2=bgmOsc(t,f*2,'sine');o2.connect(g2);o2.start(t);o2.stop(end+.05);
+ }else{ // pluck（撥弦）
+  const end=t+Math.max(dur,.55),g=bgmEnv(dest,t,vol,.006,end),o=bgmOsc(t,f,'triangle');
+  o.connect(g);o.start(t);o.stop(end+.05);
+  const end2=t+Math.max(dur*.7,.3),g2=bgmEnv(dest,t,vol*.3,.004,end2),o2=bgmOsc(t,f*2,'sine');
+  o2.connect(g2);o2.start(t);o2.stop(end2+.05);
+ }
+}
+function bgmPad(dest,t,chord,dur,vol,attack){
+ const f=audioCtx.createBiquadFilter();f.type='lowpass';f.frequency.value=950;f.Q.value=.4;f.connect(dest);
+ for(const m of chord)for(const det of [-5,5]){
+  const end=t+dur,g=audioCtx.createGain();
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+attack);
+  g.gain.setValueAtTime(vol,Math.max(t+attack,end-attack));g.gain.exponentialRampToValueAtTime(.0001,end);
+  g.connect(f);const o=bgmOsc(t,bgmFreq(m),'triangle');o.detune.value=det;o.connect(g);o.start(t);o.stop(end+.05);
+ }
+}
+function bgmHat(dest,t,vol){
+ if(!bgmNoiseBuf){const n=Math.floor(audioCtx.sampleRate*.5);bgmNoiseBuf=audioCtx.createBuffer(1,n,audioCtx.sampleRate);
+  const d=bgmNoiseBuf.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;}
+ const src=audioCtx.createBufferSource();src.buffer=bgmNoiseBuf;
+ const f=audioCtx.createBiquadFilter();f.type='highpass';f.frequency.value=6500;
+ const g=bgmEnv(dest,t,vol,.004,t+.05);src.connect(f);f.connect(g);src.start(t);src.stop(t+.07);
+}
+function bgmScheduleStep(inst,step,t){
+ const tr=inst.track,bar=Math.floor(step/8)%8,s=step%8,stepDur=30/tr.bpm,chord=tr.chords[bar];
+ if(s===0&&tr.padVol>0)bgmPad(inst.gain,t,chord,stepDur*8*1.08,tr.padVol,tr.padAttack||.5);
+ for(const bp of tr.bass)if(bp[0]===s)bgmNote(inst.gain,t,tr.bassRoots[bar]+bp[1],stepDur*(tr.bassLen||3.4),tr.bassVol*(bp[2]||1),'bass');
+ const mel=inst.melByStep[step];
+ if(mel)for(const n of mel)bgmNote(inst.gain,t,n[0],stepDur*n[1],tr.melVol,tr.voice);
+ if(tr.arpSteps&&tr.arpSteps.indexOf(s)>=0){
+  const idx=[0,1,2,1][Math.floor(step/2)%4]%chord.length;
+  bgmNote(inst.gain,t,chord[idx]+12,stepDur*2,tr.arpVol,tr.arpVoice||'bell');
+ }
+ if(tr.stabSteps&&tr.stabSteps.indexOf(s)>=0)for(const m of chord)bgmNote(inst.gain,t,m+12,stepDur*.9,tr.stabVol,'pluck');
+ if(tr.hatSteps&&tr.hatSteps.indexOf(s)>=0)bgmHat(inst.gain,t,.016);
+}
+function bgmFadeOut(inst,sec){
+ if(inst.timer)clearInterval(inst.timer);
+ try{const t=audioCtx.currentTime;inst.gain.gain.cancelScheduledValues(t);
+  inst.gain.gain.setValueAtTime(Math.max(.0001,inst.gain.gain.value),t);
+  inst.gain.gain.exponentialRampToValueAtTime(.0001,t+sec);}catch(e){}
+ setTimeout(()=>{try{inst.gain.disconnect();}catch(e){}},sec*1000+250);
+}
+function bgmStart(key){
+ const ac=audioCtx,tr=BGM_TRACKS[key];if(!ac||!tr)return;
+ if(!bgmMaster){bgmMaster=ac.createGain();bgmMaster.gain.value=(soundOn&&bgmOn)?bgmVol*.9:0;bgmMaster.connect(ac.destination);}
+ const old=bgmCur,gain=ac.createGain();
+ gain.gain.setValueAtTime(.0001,ac.currentTime);
+ gain.gain.exponentialRampToValueAtTime(1,ac.currentTime+(old?1.6:.9));
+ gain.connect(bgmMaster);
+ const melByStep=Array.from({length:64},()=>null);
+ for(const n of tr.melody){const i=n[0]*8+n[1];if(!melByStep[i])melByStep[i]=[];melByStep[i].push([n[2],n[3]]);}
+ const inst={key,track:tr,gain,step:0,nextTime:ac.currentTime+.07,melByStep,timer:0};
+ const stepDur=30/tr.bpm;
+ const tick=()=>{if(!audioCtx)return;
+  while(inst.nextTime<audioCtx.currentTime+.3){bgmScheduleStep(inst,inst.step,inst.nextTime);inst.nextTime+=stepDur;inst.step=(inst.step+1)%64;}};
+ tick();inst.timer=setInterval(tick,90);
+ bgmCur=inst;
+ if(old)bgmFadeOut(old,1.6);
+ bgmApplyGain();
+}
+function stopBGM(){if(bgmCur){bgmFadeOut(bgmCur,.45);bgmCur=null;}}
+function updateBGM(){
+ try{
+  if(document.hidden){stopBGM();return;}
+  if(!audioCtx&&!bgmGesture)return; // 初回タップ前は作らない（iPhoneの音声解除を無駄にしない）
+  const ac=ensureAudio();if(!ac){bgmApplyGain();return;}
+  if(ac.state!=='running'){
+   if(!bgmResumePending){bgmResumePending=true;
+    try{const p=ac.resume();
+     if(p&&p.then)p.then(()=>{bgmResumePending=false;if(audioCtx&&audioCtx.state==='running')updateBGM();},()=>{bgmResumePending=false;});
+     else bgmResumePending=false;
+    }catch(e){bgmResumePending=false;}}
+   return;
+  }
+  const key=bgmDesiredKey();
+  if(!bgmCur||bgmCur.key!==key)bgmStart(key);else bgmApplyGain();
+ }catch(e){}
+}
+// 最初のタップ／キー入力で音声を解除してBGMを開始する（iPhone Safari対策）
+const bgmGestureUnlock=()=>{bgmGesture=true;ensureAudio();updateBGM();};
+document.addEventListener('pointerdown',bgmGestureUnlock,{passive:true});
+document.addEventListener('touchend',bgmGestureUnlock,{passive:true});
+document.addEventListener('keydown',bgmGestureUnlock);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopBGM();else updateBGM();});
 function buzz(ms){try{if(navigator.vibrate)navigator.vibrate(ms);}catch(e){}}
 const lastToast = {};
 function toast(msg, cooldown = 0) {
@@ -1040,7 +1177,7 @@ function resetToStart(){noSave=true;if(!WTStorage.set(SAVE_KEY,initialSnapshot))
 onTap($('reset'),()=>{if(performance.now()-resetArm<3000){if(!resetToStart())toast('リセットに失敗しました');}else{resetArm=performance.now();toast('3秒以内にもう一度押すと初期化（旧版データは残ります）');}});
 let menuWhich=null, menuOpenedAt=0, upSel=null, menuSig='', lastDialogInteract=0, dialogPointerDown=false;
 // 開閉で移動入力（ジョイスティック／キー）を切らない。プレイはそのまま続く
-const MENU_TITLES={world:'🌍 ワールド',auto:'⚙ 自動化ツール',sound:'🔊 効果音設定',work:'🪑 工房・職人',orders:'📋 依頼',warehouse:'📦 倉庫',rights:'🏛 運営',map:'🗺 地図'};
+const MENU_TITLES={world:'🌍 ワールド',auto:'⚙ 自動化ツール',sound:'🔊 サウンド設定',work:'🪑 工房・職人',orders:'📋 依頼',warehouse:'📦 倉庫',rights:'🏛 運営',map:'🗺 地図'};
 function openMenu(which){modal=true;menuWhich=which;townPending=null;menuOpenedAt=performance.now();lastDialogInteract=menuOpenedAt;$('overlay').hidden=false;$('dialogTitle').textContent=MENU_TITLES[which]||which;renderMenu(which);}
 function closeMenu(){modal=false;menuWhich=null;$('overlay').hidden=true;}
 let touchStart=null, suppressTapUntil=0;
@@ -1053,17 +1190,18 @@ $('dialogBody').addEventListener('click',e=>{if(performance.now()<suppressTapUnt
 onTap($('closeDialog'),closeMenu);
 onTap($('worldBtn'),()=>{if(!startShown&&menuWhich!=='world')openMenu('world');});
 onTap($('autoBtn'),()=>{if(!startShown&&menuWhich!=='auto')openMenu('auto');});
+onTap($('workBtn'),()=>{if(!startShown&&menuWhich!=='work')openMenu('work');});
 document.querySelectorAll('#townButtons button').forEach(b=>onTap(b,()=>{if(!startShown&&menuWhich!==b.dataset.town)openMenu(b.dataset.town);}));
 const fmt=n=>'🪙'+Math.round(n).toLocaleString();
 // メニュー（ワールド／自動化／工房など）を開いている間も、ダイアログ上部にコイン数を常時表示する
-function updateDialogCoin(){const el=$('dialogCoin');if(!el)return;const t=S.inTown?'残高 '+ccExact(S.city.coins):'コイン '+fmt(S.money)+(S.city.unlocked?' ／ ルム '+cc(S.city.coins):'');if(el.textContent!==t)el.textContent=t;}
+function updateDialogCoin(){const el=$('dialogCoin');if(!el)return;const t=S.inTown?'残高 '+ccExact(S.city.coins)+(menuWhich==='work'?' ／ '+fmt(S.money):''):'コイン '+fmt(S.money)+(S.city.unlocked?' ／ ルム '+cc(S.city.coins):'');if(el.textContent!==t)el.textContent=t;}
 function btn(parent,text,fn,disabled=false){const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=disabled;b.addEventListener('click',fn);parent.appendChild(b);return b;}
 function pay(c){if(S.money<c){toast('資金不足！ あと '+fmt(c-S.money),800);return false;}S.money-=c;return true;}
 function rerender(){const body=$('dialogBody'),y=body.scrollTop;const open=new Set([...body.querySelectorAll('details[open]')].map(d=>{const s=d.querySelector('summary');return s?s.textContent:'';}));renderMenu(menuWhich);for(const d of body.querySelectorAll('details')){const s=d.querySelector('summary');if(s&&open.has(s.textContent))d.open=true;}body.scrollTop=y;}
 // メニュー表示中もゲームが進むので、表示に関わる状態が変わったらメニューを最新化する
 function menuSignature(){const base=[menuWhich,S.inTown,S.area,S.money,S.level];
  if(menuWhich==='world')return base.concat([S.unlocked.join(','),AREAS.map(a=>S.plots[a].length+':'+S.areaWorkers[a]).join(','),S.city.unlocked,JSON.stringify(townPending)]).join('|');
- if(menuWhich==='work')return base.concat([S.plank,countFurniture(),S.selected,upSel,PRODUCT_IDS.filter(k=>S.developed[k]).length,S.inventory[upSel],S.artisan.hired,S.artisan.running,S.artisan.product,artisanStatus(),S.tools.craft.owned,S.tools.craft.on]).join('|');
+ if(menuWhich==='work')return base.concat([S.plank,countFurniture(),S.selected,upSel,PRODUCT_IDS.filter(k=>S.developed[k]).length,JSON.stringify(S.inventory),JSON.stringify(S.developed),JSON.stringify(S.prodUp[upSel]),S.artisan.hired,S.artisan.running,artisanStatus(),S.tools.craft.owned,S.tools.craft.on]).join('|');
  if(menuWhich==='auto')return base.concat([S.tools.saw.owned,S.tools.saw.on,S.tools.craft.owned,S.tools.craft.on,S.city.unlocked,S.city.allCraftUnlocked,S.city.allCraftOn,JSON.stringify(townPending),PRODUCT_IDS.filter(k=>S.developed[k]).length,S.city.warehouseLv]).join('|');
  if(['orders','warehouse','rights','map'].includes(menuWhich))return base.concat([S.city.coins,S.city.warehouseLv,S.city.supplyOn,JSON.stringify(S.city.offers),JSON.stringify(S.city.orders),JSON.stringify(S.city.history),JSON.stringify(S.city.stock),JSON.stringify(S.city.owned),S.city.latestOwned,S.city.orderCap,JSON.stringify(S.city.shopUnlocked),JSON.stringify(S.city.delivered),JSON.stringify(CFG.city.clients.map(cl=>[S.city.rights[cl.id].amtLv,S.city.rights[cl.id].intLv])),JSON.stringify(townPending),!!S.city.final]).join('|');
  return base.join('|');}
@@ -1091,25 +1229,30 @@ function renderMenu(which){updateDialogCoin();const body=$('dialogBody');body.re
    btn(body,(S.area===a?'📍 '+wa.name+'（現在地）':unlocked?'➡ 移動：'+wa.name:ready?'🔓 開放して移動：'+wa.name:'🔒 '+wa.name+'（条件未達）')+cond,()=>{if(!S.unlocked.includes(a)){if(!advanceReady(a))return;S.unlocked.push(a);toast('🔓 '+CFG.worlds[a].name+'を開放！ 新しい家具を工房で開発できます',2500);}travel(a);},S.area===a||(!unlocked&&!ready));}
  }else if(which==='work'){
   head('🪑 工房（🪵板材 '+S.plank+'枚 ／ 家具 '+countFurniture()+'個 ／ 🔨自動製造 '+(S.tools.craft.owned?(S.tools.craft.on?'ON':'OFF'):'未購入')+'）');
-  add('🛠 製造中：'+(S.manual?CFG.products[S.manual.product].name+' '+S.manual.n+'個':'なし（工房に近づくと製造）')).className='small';
+  add('🛠 製造中：'+(S.manual?CFG.products[S.manual.product].name+' '+S.manual.n+'個':(S.inTown?'なし（森の工房で製造）':'なし（工房に近づくと製造）'))).className='small';
   renderGuide(body,add,head);
   if(!PRODUCT_IDS.includes(upSel))upSel=S.selected;
+  head('家具一覧（タップで選択）');
+  const grid=document.createElement('div');grid.className='furnGrid';grid.setAttribute('aria-label','家具一覧');body.appendChild(grid);
+  for(const k of PRODUCT_IDS){const p=CFG.products[k];
+   const cell=document.createElement('button');cell.type='button';cell.className='furnCell'+(upSel===k?' sel':'')+(!S.developed[k]?' locked':'');
+   cell.setAttribute('aria-pressed',String(upSel===k));
+   const nm=document.createElement('b');nm.textContent=p.name;cell.appendChild(nm);
+   const st=document.createElement('small');
+   st.textContent=S.developed[k]?(S.selected===k?'✓製造対象・':'')+'在庫'+S.inventory[k]:productAvailable(k)?'未開発':'🔒'+CFG.worlds[p.world].name;
+   cell.appendChild(st);
+   cell.addEventListener('click',()=>{upSel=k;if(S.developed[k]&&S.selected!==k){cancelManual();S.selected=k;S.artisan.product=k;save();}rerender();});
+   grid.appendChild(cell);}
   const ub=document.createElement('div');ub.className='upbox';body.appendChild(ub);
-  const urow=document.createElement('div');urow.className='row';ub.appendChild(urow);
-  const usel=document.createElement('select');usel.id='furnSelect';usel.setAttribute('aria-label','家具を選択');
-  for(const k of PRODUCT_IDS){const p=CFG.products[k],op=document.createElement('option');op.value=k;
-   op.textContent=S.developed[k]?(S.selected===k?'✓ ':'')+p.name+'（在庫'+S.inventory[k]+'）':productAvailable(k)?p.name+'（未開発）':'🔒 '+p.name+'（'+CFG.worlds[p.world].name+'）';
-   usel.appendChild(op);}
-  usel.value=upSel;usel.addEventListener('change',()=>{upSel=usel.value;if(S.developed[upSel]&&S.selected!==upSel){cancelManual();S.selected=upSel;save();}rerender();});
-  urow.append('家具 ',usel);
   {const k=upSel,p=CFG.products[k],u=S.prodUp[k],ef=CFG.efficiency;
    const ul=(t,small)=>{const q=document.createElement('p');q.textContent=t;if(small)q.className='small';ub.appendChild(q);};
+   {const hh=document.createElement('h3');hh.textContent='選択中：'+p.name+' の強化状態';ub.appendChild(hh);}
    const spec='板材 '+p.cost+'枚 ／ 価格 '+fmt(price(k))+' ／ 在庫 '+S.inventory[k]+'個';
    if(!productAvailable(k))ul(spec+' ／ 🔒 '+CFG.worlds[p.world].name+'を開放すると開発できます');
    else if(!S.developed[k]){ul(spec+' ／ 未開発（開発すると製造できます）');
-    btn(ub,'開発する '+fmt(p.develop),()=>{if(S.developed[k]||!pay(p.develop))return;S.developed[k]=true;cancelManual();S.selected=k;save();rerender();});}
+    btn(ub,'開発する '+fmt(p.develop),()=>{if(S.developed[k]||!pay(p.develop))return;S.developed[k]=true;cancelManual();S.selected=k;S.artisan.product=k;save();rerender();});}
    else{
-    ul(spec+' ／ '+(S.selected===k?'✓ 製造対象（工房に近づくと製造）':'製造対象ではありません'));
+    ul(spec+' ／ '+(S.selected===k?(S.inTown?'✓ 製造対象':'✓ 製造対象（工房に近づくと製造）'):'製造対象ではありません'));
     const h=document.createElement('h3');h.textContent='製造強化：'+p.name+'（手動・職人共通）';ub.appendChild(h);
     btn(ub,u.speed>=CFG.speedMax?'製造速度 Lv.'+CFG.speedMax+' MAX（1回 '+timeFor(k).toFixed(2)+'秒）':'製造速度 Lv.'+u.speed+'/'+CFG.speedMax+'（1回 '+timeFor(k).toFixed(2)+'秒）→ 強化 '+fmt(prodUpCost(k,'speed'))+'（'+speedTime(k,u.speed+1).toFixed(2)+'秒）',()=>{const v=S.prodUp[k];if(v.speed>=CFG.speedMax)return;if(!pay(prodUpCost(k,'speed')))return;v.speed++;save();rerender();},u.speed>=CFG.speedMax);
     if(p.bulk)ul('製造数：板材がある分だけ一度に製造（効率強化なし）',true);
@@ -1118,11 +1261,9 @@ function renderMenu(which){updateDialogCoin();const body=$('dialogBody');body.re
   head('家具職人（状態：'+artisanStatus()+'）');
   if(!a.hired){add('雇用条件：はじまりの森3区画＋チェア開発').className='small';
    btn(body,'家具職人を雇用 '+fmt(CFG.artisanCost),()=>{if(a.hired||S.plots[1].length<3||!S.developed.chair)return;if(!pay(CFG.artisanCost))return;a.hired=true;save();rerender();},S.plots[1].length<3||!S.developed.chair);}
-  else{const row=document.createElement('div');row.className='row';body.appendChild(row);
-   const sel=document.createElement('select');for(const k of PRODUCT_IDS){if(!S.developed[k])continue;const op=document.createElement('option');op.value=k;op.textContent=CFG.products[k].name;sel.appendChild(op);}
-   sel.value=a.product;sel.addEventListener('change',()=>{a.product=sel.value;save();rerender();});row.append('製造商品 ',sel);
-   const lim=document.createElement('span');lim.textContent='上限10,000個';row.appendChild(lim);
-   btn(row,a.running?'停止（着手分は完成）':'稼働する',()=>{a.running=!a.running;save();rerender();});}
+  else{
+   add('家具一覧で選択中の「'+CFG.products[S.selected].name+'」を自動で製造します（在庫上限10,000個）。作る家具は上の一覧で切り替えてね。').className='small';
+   btn(body,a.running?'停止（着手分は完成）':'稼働する',()=>{a.running=!a.running;save();rerender();});}
  }else if(which==='orders')renderOrders(body,add,head);
  else if(which==='warehouse')renderWarehouse(body,add,head);
  else if(which==='rights')renderRights(body,add,head);
@@ -1138,9 +1279,22 @@ function renderSound(body,add,head){
   const b=document.createElement('button');b.type='button';b.textContent=on?'🔊 ON':'🔇 OFF（消音）';r.appendChild(b);
   onTap(b,()=>{const now=performance.now();if(now-soundToggleAt<350)return;soundToggleAt=now;fn(!on);});body.appendChild(r);};
  head('全体');
- row('効果音全体',soundOn,v=>{soundOn=v;saveSoundPrefs();updateSoundBtn();if(v){ensureAudio();sfx.buy();}rerender();});
- if(!soundOn)add('全体がOFFのため、すべての効果音が鳴りません。');
- head('個別に消音');
+ row('サウンド全体',soundOn,v=>{soundOn=v;saveSoundPrefs();updateSoundBtn();bgmGesture=true;if(v)ensureAudio();updateBGM();if(v)sfx.buy();rerender();});
+ if(!soundOn)add('全体がOFFのため、BGMも効果音も鳴りません。');
+ head('BGM');
+ row('BGM',bgmOn,v=>{bgmOn=v;saveSoundPrefs();updateSoundBtn();bgmGesture=true;if(v)ensureAudio();updateBGM();rerender();});
+ {const r=document.createElement('div');r.className='row sndrow';
+  const s=document.createElement('span');s.textContent='BGM音量';r.appendChild(s);
+  const inp=document.createElement('input');inp.type='range';inp.min='0';inp.max='100';inp.step='1';
+  inp.value=String(Math.round(bgmVol*100));inp.setAttribute('aria-label','BGM音量');r.appendChild(inp);
+  const val=document.createElement('span');val.className='volVal';val.textContent=Math.round(bgmVol*100)+'%';r.appendChild(val);
+  inp.addEventListener('input',()=>{bgmVol=Number(inp.value)/100;val.textContent=inp.value+'%';bgmApplyGain();});
+  inp.addEventListener('change',()=>{bgmVol=Number(inp.value)/100;
+   if(bgmVol>0&&!bgmOn){bgmOn=true;updateSoundBtn();}
+   saveSoundPrefs();bgmGesture=true;ensureAudio();updateBGM();rerender();});
+  body.appendChild(r);}
+ add('いまの場所（'+placeName()+'）の曲が流れます。場所を移動すると曲が切り替わります。').className='small';
+ head('効果音（個別に消音）');
  add('うるさく感じる音だけ止められます。ONに戻すと試しに鳴ります。');
  for(const [k,label,preview] of [['sale','💰 販売完了',()=>sfx.coin()],['craft','🪑 家具受け取り（工房）',()=>sfx.craft()],['level','⭐ レベルアップ',()=>sfx.level()]])
   row(label,!sfxMute[k],v=>{sfxMute[k]=!v;saveSoundPrefs();updateSoundBtn();if(v&&soundOn){ensureAudio();preview();}rerender();});
@@ -1728,7 +1882,7 @@ function checkUnlockNotices(){
 }
 function resetPos(){player.x=700;player.y=900;cam.x=700;cam.y=900;}
 function placePlayer(x,y){player.x=x;player.y=y;cam.x=x;cam.y=y-30;exitGraceUntil=performance.now()+1500;endJoy();for(const k in keys)keys[k]=false;}
-function travel(area){cancelManual();S.inTown=false;townPending=null;S.area=area;applyBuildingNames();resetPos();save();closeMenu();document.body.classList.remove('inTown');toast(world().name+'（強化費用×'+upMul()+'）');}
+function travel(area){cancelManual();S.inTown=false;townPending=null;S.area=area;applyBuildingNames();resetPos();save();closeMenu();document.body.classList.remove('inTown');updateBGM();toast(world().name+'（強化費用×'+upMul()+'）');}
 // 出口から街へ（確認なし）。初回だけ導入ムービーを挟む
 function enterTownFromExit(){
   closeMenu();
@@ -1737,6 +1891,7 @@ function enterTownFromExit(){
   tx(d=>{d.inTown=true;d.returnArea=S.area;});
   placePlayer(TOWN_WAREHOUSE.x,TOWN_WAREHOUSE.y+TOWN_WAREHOUSE.h/2+95);
   document.body.classList.add('inTown');
+  updateBGM();
   toast('🏘 街に到着（残高 '+cc(S.city.coins)+'）');
   updateHUD();
 }
@@ -1747,6 +1902,7 @@ function returnToForestFromExit(){
   S.area=area;applyBuildingNames();
   placePlayer(EXIT_POS.x,EXIT_POS.y-185); // 森側出口の判定範囲から離れた到着地点
   document.body.classList.remove('inTown');
+  updateBGM();
   toast('🌲 '+world().name+'に戻りました');
   updateHUD();
 }
@@ -1859,11 +2015,12 @@ const millT=perArea(()=>0);
 function reserve(product,requested,room=Infinity){const p=CFG.products[product];const n=Math.min(requested,Math.floor(S.plank/p.cost),room);if(!Number.isInteger(n)||n<1)return null;const materials=p.cost*n;S.plank-=materials;const t=timeFor(product);return {product,n,materials,remaining:t,total:t};}
 function cancelManual(){if(!S.manual)return;S.plank+=S.manual.materials;S.manual=null;save();}
 function completeOrder(o){S.inventory[o.product]+=o.n;S.total.furn+=o.n;gainXP(o.n*4);save();}
-function startManual(){if(!S.developed[S.selected])S.selected='stool';const o=reserve(S.selected,batchFor(S.selected));if(o){S.manual=o;save();}}
-function artisanStatus(){const a=S.artisan;if(!a.hired)return '未雇用';if(a.order)return '製造中';if(!a.running)return '停止中';if(S.inventory[a.product]>=10000)return '在庫上限';if(S.plank<CFG.products[a.product].cost)return '材料待ち';return '製造中';}
+function startManual(){if(!S.developed[S.selected]){S.selected='stool';S.artisan.product='stool';}const o=reserve(S.selected,batchFor(S.selected));if(o){S.manual=o;save();}}
+function artisanStatus(){const a=S.artisan;if(!a.hired)return '未雇用';if(a.order)return '製造中';if(!a.running)return '停止中';if(S.inventory[S.selected]>=10000)return '在庫上限';if(S.plank<CFG.products[S.selected].cost)return '材料待ち';return '製造中';}
 function artisanTick(dt){const a=S.artisan;if(!a.hired)return;
  if(a.order){a.order.remaining-=dt;if(a.order.remaining<=0){const o=a.order;a.order=null;completeOrder(o);}}
- if(!a.order&&a.running&&S.developed[a.product]&&S.inventory[a.product]<10000){const n=CFG.products[a.product].bulk?1:CFG.efficiency.counts[S.prodUp[a.product].eff];const o=reserve(a.product,n,10000-S.inventory[a.product]);if(o){a.order=o;save();}}}
+ // 製造商品の選択は廃止：家具一覧で選択中の家具を自動製造する（着手分はそのまま完成させる）
+ if(!a.order&&a.running&&S.developed[S.selected]&&S.inventory[S.selected]<10000){const k=S.selected;const n=CFG.products[k].bulk?1:CFG.efficiency.counts[S.prodUp[k].eff];const o=reserve(k,n,10000-S.inventory[k]);if(o){a.order=o;a.product=k;save();}}}
 function sellAll(){let n=0,earned=0;for(const k of PRODUCT_IDS){n+=S.inventory[k];earned+=S.inventory[k]*price(k);S.inventory[k]=0;}S.total.sold+=n;S.money+=earned;gainXP(n*5);return {n,earned};}
 function updateActions(dt){
  player.action=null;player.tree=null;
@@ -2783,10 +2940,39 @@ function label(text, x, y, size, color = '#fff') {
   ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(25,35,28,.8)'; ctx.lineJoin = 'round';
   ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
 }
+function labelPlate(text, x, y, size, color) {
+  ctx.font = '800 ' + size + 'px -apple-system,sans-serif';
+  const w = ctx.measureText(text).width + 30, h = size + 18;
+  box(x - w / 2, y - h / 2, w, h, 'rgba(22,34,26,.94)', 11);
+  ctx.strokeStyle = 'rgba(255,233,168,.95)'; ctx.lineWidth = 2; rrect(x - w / 2, y - h / 2, w, h, 11); ctx.stroke();
+  label(text, x, y, size, color);
+}
 function progressBar(x, y, p, color) {
   box(x - 24, y, 48, 8, 'rgba(15,25,20,.8)', 4);
   if (p > 0.02) box(x - 22, y + 2, 44 * clamp(p, 0, 1), 4, color, 2);
 }
+// 建物の描画範囲（スプライト実寸。画像が読めない場合はベクター描画に合わせる）
+function buildingBox(b){
+ const im=sprFor(b.id);
+ if(sprOk(im)){let w=330,h=w*im.naturalHeight/im.naturalWidth;if(h>322){w*=322/h;h=322;}
+  return {cx:(b.x0+b.x1)/2,w,h,top:b.y+16-h,bottom:b.y+16};}
+ return {cx:(b.x0+b.x1-46)/2,w:b.x1-b.x0,h:144,top:b.y-144,bottom:b.y};
+}
+// 工房ステータス：建物の中央にプレートで表示（看板・タップ案内の文字とは重ねない）
+function drawShopStatus(){
+ const bb=buildingBox(buildings.shop),cx=bb.cx,cy=(bb.top+bb.bottom)/2;
+ const order=S.manual||S.artisan.order;
+ const p=order?clamp(1-order.remaining/Math.max(.01,order.total||timeFor(order.product)),0,1):0;
+ const W=218,H=68,x=cx-W/2,y=cy-H/2;
+ box(x,y,W,H,'rgba(22,34,26,.90)',14);
+ ctx.strokeStyle='rgba(255,233,168,.85)';ctx.lineWidth=2;rrect(x,y,W,H,14);ctx.stroke();
+ label('🪑 職人：'+artisanStatus(),cx,cy-19,16,'#ffe9a8');
+ label(order?'製造中：'+CFG.products[order.product].name+' ×'+order.n:'製造対象：'+CFG.products[S.selected].name,cx,cy+1,13,'rgba(255,246,216,.95)');
+ const bw=W-36,bx=cx-bw/2,by=cy+14;
+ box(bx,by,bw,10,'rgba(255,255,255,.18)',5);
+ if(p>0.01)box(bx+1.5,by+1.5,Math.max(4,(bw-3)*p),7,'#7ee081',3.5);
+}
+
 
 // ================= 森編スプライト（生成画像）＋ワールド別テーマ =================
 // 霧深き高原（3）は雪原スプライト、それ以外はワールド専用スプライト（w{1,2,4,5}-*.webp）
@@ -3052,10 +3238,8 @@ function drawBuilding(b) {
   const th = theme();
   const im = sprFor(b.id);
   if (!sprOk(im)) { drawBuildingVector(b); return; }
-  const cx = (b.x0 + b.x1) / 2, y = b.y;
+  const bb = buildingBox(b), cx = bb.cx, y = b.y, w = bb.w, h = bb.h;
   const behind = player.y < y - b.d + 10 && player.y > y - b.d - 130 && player.x > b.x0 - 20 && player.x < b.x1 + 20;
-  let w = 330, h = w * im.naturalHeight / im.naturalWidth;
-  if (h > 322) { w *= 322 / h; h = 322; }
   ctx.save();
   if (behind) ctx.globalAlpha = .55;
   ell(cx + 14, y + 12, w * .46, 26, th.shadow);
@@ -3072,10 +3256,10 @@ function drawBuilding(b) {
   }
   // 看板
   const signY = y + 16 - h - 4;
-  box(cx - 62, signY - 8, 124, 23, 'rgba(30,40,30,.35)', 6);
-  box(cx - 62, signY - 11, 124, 23, th.sign[0], 6);
-  ctx.strokeStyle=th.sign[2];ctx.lineWidth=1.5;rrect(cx-62,signY-11,124,23,6);ctx.stroke();
-  label(b.name, cx, signY + 1, 13, th.sign[1]);
+  box(cx - 88, signY - 11, 176, 38, 'rgba(30,40,30,.4)', 9);
+  box(cx - 88, signY - 14, 176, 38, th.sign[0], 9);
+  ctx.strokeStyle=th.sign[2];ctx.lineWidth=2;rrect(cx-88,signY-14,176,38,9);ctx.stroke();
+  label(b.name, cx, signY + 6, 25, th.sign[1]);
   ctx.restore();
 }
 function drawBuildingVector(b) {
@@ -3132,10 +3316,10 @@ function drawBuildingVector(b) {
     for (const cx of [x0 + 28, x1 - 34]) { box(cx - 18, y - 16, 36, 18, '#9b6a3c', 2); ell(cx - 7, y - 18, 7, 7, '#e0a23f'); ell(cx + 8, y - 18, 7, 7, '#c9603a'); }
   }
   const signY = y - H - 16;
-  box(mx - 62, signY - 8, 124, 23, 'rgba(0,0,0,.30)', 6);
-  box(mx - 62, signY - 11, 124, 23, '#4a3222', 6);
-  ctx.strokeStyle='rgba(255,231,168,.55)';ctx.lineWidth=1.5;rrect(mx-62,signY-11,124,23,6);ctx.stroke();
-  label(b.name, mx, signY + 1, 13, '#ffe7a8');
+  box(mx - 88, signY - 11, 176, 38, 'rgba(0,0,0,.35)', 9);
+  box(mx - 88, signY - 14, 176, 38, '#4a3222', 9);
+  ctx.strokeStyle='rgba(255,231,168,.7)';ctx.lineWidth=2;rrect(mx-88,signY-14,176,38,9);ctx.stroke();
+  label(b.name, mx, signY + 6, 25, '#ffe7a8');
   ctx.restore();
 }
 function drawSaw(b) {
@@ -3367,6 +3551,7 @@ function render() {
   drawGround(v);
   drawExit();
   // Fogged irregular plots. Each quadrilateral has a slanted boundary.
+  const landLabels=[];
   if(!S.inTown)for(const id of plotIds){const west=id[0]==='w',idx=4-Number(id[1]),x0=west?0:900,x1=west?500:1400;
    const shift=west?50:-50,top=idx*165,bot=Math.min(650,(idx+1)*165);
    const pts=[x0,top+shift,x1,top,x1,bot,x0,bot+shift];
@@ -3379,14 +3564,15 @@ function render() {
    if(!isOwned){
     for(let i=0;i<3;i++){const mx2=(west?250:1150)+Math.sin(time*.35+i*2.1+idx)*46,my2=top+34+i*44;
       ell(mx2,my2,150,20,theme().fog[3]);}
-    const lx=west?425:975;
-    if(adj){label('🌲 '+id.toUpperCase()+' 未開拓',lx,top+60,18,'#ffe3a1');
-     label(fmt(pc)+(afford?'　タップで購入':'（あと '+fmt(pc-S.money)+'）'),lx,top+88,afford?14:13,afford?'#ffe9a8':'#ffd9c9');}
-    else{label('🔒 '+id.toUpperCase(),lx,top+60,18,'rgba(255,227,161,.75)');
-     label('土地 '+fmt(pc),lx,top+86,13,'rgba(255,246,220,.75)');
-     label('隣を先に購入',lx,top+108,12,'rgba(255,246,220,.6)');}}
+    const lx=west?340:1060;
+    if(adj){landLabels.push(['🌲 '+id.toUpperCase()+' 未開拓',lx,top+48,22,'#ffe3a1']);
+     landLabels.push([fmt(pc),lx,top+90,26,afford?'#ffe066':'#ffffff']);
+     landLabels.push([afford?'タップで購入':'あと '+fmt(pc-S.money),lx,top+128,17,afford?'#ffe9a8':'#ffd9c9']);}
+    else{landLabels.push(['🔒 '+id.toUpperCase(),lx,top+48,22,'#ffe3a1']);
+     landLabels.push([fmt(pc),lx,top+90,26,'#ffffff']);
+     landLabels.push(['隣を先に購入',lx,top+128,17,'#fff6dc']);}}
   }
-  if(!S.inTown){label(placeName(),700,738,20,'#fff6d8');label('🌲 '+world().trees.join('・'),700,764,13,'rgba(255,246,216,.92)');}
+  if(!S.inTown){label(placeName(),700,738,24,'#fff6d8');label('🌲 '+world().trees.join('・'),700,764,13,'rgba(255,246,216,.92)');}
   if(!S.inTown)BL.forEach(drawGuide);
 
   // 全オブジェクトを足元のY座標で昇順ソートして描画
@@ -3405,6 +3591,7 @@ function render() {
   list.push({ y: player.y, f: () => drawCharacter(player, true) });
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.f();
+  for (const [t, x, y, s, c] of landLabels) labelPlate(t, x, y, s, c);
   if(S.inTown)drawTownLighting(v);
 
   drawDestinationPins();
@@ -3420,18 +3607,19 @@ function render() {
   if(!S.inTown)for (const [w] of workerGroups()) if (w.state === 'chop' && w.tree && w.tree !== player.tree) progressBar(w.tree.x, w.tree.y - theme().treeH * .82 * w.tree.s, (3 - w.tree.logs + w.chopT) / 3, '#7bc8ff');
   const m = buildings.mill;
   if(!S.inTown)for (const b of BL) {
-    const cx = (b.x0 + b.x1) / 2, top = b.y - 336;
+    if(b.id==='shop')continue; // 工房のバーは建物中央のステータスプレートに出す
+    const cx = (b.x0 + b.x1) / 2, top = b.y - 378;
     if (b.busy > 0) {
       const p = b.id === 'mill' && player.action !== 'saw' ? b.stockT : b.t;
       progressBar(cx, top, p, '#7ee081');
     }
   }
-  if(!S.inTown)label('職人：'+artisanStatus(),(buildings.shop.x0+buildings.shop.x1)/2,buildings.shop.y+30,14,'#7a4a00');
-  if(!S.inTown){const bx=(buildings.shop.x0+buildings.shop.x1)/2,by=buildings.shop.y-362+Math.sin(time*2.4)*3;
-   box(bx-56,by-14,112,28,'rgba(24,40,32,.88)',14);
-   ctx.strokeStyle='rgba(255,233,168,.85)';ctx.lineWidth=2;rrect(bx-56,by-14,112,28,14);ctx.stroke();
-   label('🪑 タップで工房',bx,by+1,13,'#ffe9a8');
-   if(shopNotify){ell(bx+56,by-14,11,11,'#ff5a4a');label('!',bx+56,by-13,13,'#fff');}}
+  if(!S.inTown)drawShopStatus();
+  if(!S.inTown){const bx=(buildings.shop.x0+buildings.shop.x1)/2,by=buildings.shop.y-404+Math.sin(time*2.4)*3;
+   box(bx-78,by-18,156,36,'rgba(24,40,32,.92)',18);
+   ctx.strokeStyle='rgba(255,233,168,.9)';ctx.lineWidth=2;rrect(bx-78,by-18,156,36,18);ctx.stroke();
+   label('🪑 タップで工房',bx,by+1,17,'#ffe9a8');
+   if(shopNotify){ell(bx+78,by-18,12,12,'#ff5a4a');label('!',bx+78,by-17,14,'#fff');}}
   if (!S.inTown&&(S.mill[S.area].stock > 0 || totalOut() > 0)) label('丸太在庫 ' + S.mill[S.area].stock + '　受取板材 ' + totalOut(), (m.x0 + m.x1) / 2, m.y + 28, 13, '#7a4a00');
   for(const r of ripples){ctx.beginPath();ctx.arc(r.x,r.y,20+r.age*220,0,TAU);ctx.strokeStyle='rgba(255,233,157,'+(1-r.age/.35)*.55+')';ctx.lineWidth=2;ctx.stroke();}
     for (const f of floats) { ctx.globalAlpha = clamp(2 - f.age * 2, 0, 1); label(f.text, f.x, f.y, 15, f.color); }
@@ -3652,7 +3840,7 @@ function startIntro(){
   if(S.city.introDone)return;
   S.returnArea=S.area;
   tx(d=>{d.city.introStage=Math.max(1,d.city.introStage);d.returnArea=S.area;});
-  introActive=true;introStart=performance.now();
+  introActive=true;introStart=performance.now();bgmOverride='town';updateBGM();
   $('introOverlay').hidden=false;
   $('introBtn').hidden=false; // 押せばムービーを飛ばしてすぐ街へ
   $('introCap').textContent=S.city.introStage>=2?'小さな家具倉庫に到着した。':'';
@@ -3744,9 +3932,10 @@ function finishIntro(){
     d.inTown=true;d.returnArea=area;ensureOffers(d);
   });
   if(!ok)return;
-  introActive=false;$('introOverlay').hidden=true;
+  introActive=false;$('introOverlay').hidden=true;bgmOverride=null;
   placePlayer(TOWN_WAREHOUSE.x,TOWN_WAREHOUSE.y+TOWN_WAREHOUSE.h/2+95);
   document.body.classList.add('inTown');
+  updateBGM();
   updateHUD();showStart(true,'town'); // 街編開始時に街編の説明文を表示する
 }
 onTap($('introBtn'),finishIntro);
@@ -3911,7 +4100,7 @@ function load(){
   if(kind==='phase1'){const old=(d.plots&&d.plots[1])||[];if(old.includes('west'))S.plots[1].push('w1');if(old.includes('east'))S.plots[1].push('e1');}
   for(const k of PRODUCT_IDS){S.inventory[k]=num((d.inventory&&d.inventory[k]));S.developed[k]=k==='stool'||!!(d.developed&&d.developed[k]);}
   S.selected=S.developed[d.selected]?d.selected:'stool';
-  const a=d.artisan||{};S.artisan.hired=!!a.hired;S.artisan.product=S.developed[a.product]?a.product:'stool';S.artisan.limit=10000;S.artisan.running=a.running!==false;
+  const a=d.artisan||{};S.artisan.hired=!!a.hired;S.artisan.product=S.selected; // 職人は選択中の家具を製造（旧セーブの製造商品は引き継がない）S.artisan.limit=10000;S.artisan.running=a.running!==false;
   const valid=o=>o&&CFG.products[o.product]&&Number.isInteger(o.n)&&o.n>0&&o.materials===CFG.products[o.product].cost*o.n&&Number.isFinite(o.remaining)&&o.remaining>=0;
   if(valid(a.order))S.artisan.order={...a.order};
   if(valid(d.manual))S.plank+=d.manual.materials;
@@ -3966,7 +4155,7 @@ function showStart(first,mode){
   $('startCard').scrollTop=0;
   try{$('startBtn').focus({preventScroll:true});}catch(e){}
 }
-function hideStart(){startShown=false;startFirst=false;$('startOverlay').hidden=true;modal=!!menuWhich;ensureAudio();}
+function hideStart(){startShown=false;startFirst=false;$('startOverlay').hidden=true;modal=!!menuWhich;bgmGesture=true;ensureAudio();updateBGM();}
 
 // ================= チュートリアル =================
 // 初回ゲーム開始時に自動表示し、スキップ／完了したら二度と自動表示しない（S.tutorialDoneを保存）。
@@ -3977,12 +4166,12 @@ function tutorialSteps(){
     {icon:'🌲',title:'ようこそ！森の事業を育てよう',body:'<b>'+document.title+'</b> は、木を切って家具を作って売る、森の経営ゲームだよ。<br><br>🪓 木を切る → 🪚 製材所 → 🪑 工房 → 💰 市場で販売<br><br>稼いだコインで土地を広げ、新しい森を開いていこう。'},
     {icon:'🪓',title:'移動して、木を切ろう',body:'画面を<b>スワイプ</b>すると移動できるよ（PCは <b>WASD / 矢印キー</b>）。<br><br>木に近づくと、自動で斧を振って<b>丸太</b>がたまるよ。森では右上の表示で、丸太・板材・家具の数を確認できるよ。'},
     {icon:'🪚',title:'製材所で板材にしよう',body:'丸太を持って<b>製材所</b>に近づくと、自動で<b>板材</b>になるよ。<br><br>運べる丸太の上限は、右下の「⬆ 強化」で増やせるよ。いっぱいになったら製材所へ戻ろう。'},
-    {icon:'🪑',title:'工房で家具を作ろう',body:'板材を持って<b>工房</b>に近づくと、家具が自動で作られるよ。最初は<b>木製スツール</b>だよ。<br><br>工房を<b>タップ</b>すると、新しい家具の開発や、職人を雇うメニューが開くよ。'},
-    {icon:'💰',title:'市場で売って、広げよう',body:'家具を持って<b>市場</b>に近づくと、まとめて売れて<b>コイン</b>になるよ。<br><br>・未開拓の土地をタップ → 購入して森を拡大<br>・右下「⬆ 強化」→ 作業員雇用・各種強化<br>・左下「🌍 ワールド」「⚙ 自動化」→ 進出と自動化'}
+    {icon:'🪑',title:'工房で家具を作ろう',body:'板材を持って<b>工房</b>に近づくと、家具が自動で作られるよ。最初は<b>木製スツール</b>だよ。<br><br>左下の「🪑 工房」か、工房を<b>タップ</b>すると、新しい家具の開発や、職人を雇うメニューが開くよ。'},
+    {icon:'💰',title:'市場で売って、広げよう',body:'家具を持って<b>市場</b>に近づくと、まとめて売れて<b>コイン</b>になるよ。<br><br>・未開拓の土地をタップ → 購入して森を拡大<br>・右下「⬆ 強化」→ 作業員雇用・各種強化<br>・左下「🌍 ワールド」「⚙ 自動化」「🪑 工房」→ ワールド移動・自動化・家具の強化'}
   ];
   if(S.city.introDone){
     steps.push({icon:'🏘',title:'街編：依頼を受けて届けよう',body:'森で作った家具は、<b>📦家具倉庫</b>へ自動で運ばれるよ。<br><br>「📋 依頼」で受注して、店の前で<b>⏱0.5秒</b>止まると自動で納品され、<b>◈ルム</b>がもらえるよ。'});
-    steps.push({icon:'🏛',title:'街編：店を増やして運営しよう',body:'「🏛 運営」で店を解放したり、納品実績を満たして<b>運営権</b>を取得すると、自動で収益が入るよ。強化は◈ルムだけでできるよ。<br><br>「🗺 地図」で目的地を確認できるよ。南端中央の出口から🌲森へ戻れるよ。'});
+    steps.push({icon:'🏛',title:'街編：店を増やして運営しよう',body:'「🏛 運営」で店を解放したり、納品実績を満たして<b>運営権</b>を取得すると、自動で収益が入るよ。強化は◈ルムだけでできるよ。<br><br>「🗺 地図」で目的地を確認できるよ。南端中央の出口から🌲森へ戻れるよ。<br><br>左下の「🪑 工房」から、街にいながら家具の開発・強化もできるよ。'});
   }
   steps.push({icon:'🎓',title:'あとは自由に進めよう',body:'メニューを開いている間も、自分の作業や作業員は止まらないよ。空いた画面をスワイプすれば移動もできるよ。<br><br>進行は<b>自動で保存</b>されるよ。このチュートリアルは右上の<b>「🎓 チュートリアル」</b>ボタンでいつでも見返せるよ。<br><br>'+(S.inTown?'まずは「📋 依頼」を受けてみよう！':'まずは木を切ってみよう！')});
   return steps;
@@ -4008,7 +4197,7 @@ function showTutorial(first){
 function finishTutorial(){
   tutorialShown=false;tutorialFirst=false;$('tutorialOverlay').hidden=true;modal=!!menuWhich;
   if(!S.tutorialDone){S.tutorialDone=true;save();}
-  ensureAudio();
+  bgmGesture=true;ensureAudio();updateBGM();
 }
 function tutorialNextStep(){if(tutorialStep<tutorialList.length-1){tutorialStep++;renderTutorialStep();}else finishTutorial();}
 onTap($('tutorialNext'),tutorialNextStep);
@@ -4040,7 +4229,7 @@ function frame(now) {
     if(!document.hidden)update(dt);
     render();drawIntro(now);drawEnding(now);
     hudT -= dt;
-    if (hudT <= 0) { hudT = .1; updateHUD(); checkUnlockNotices(); }
+    if (hudT <= 0) { hudT = .1; updateHUD(); checkUnlockNotices(); if(bgmGesture&&audioCtx&&audioCtx.state==='running'&&(!bgmCur||bgmCur.key!==bgmDesiredKey()))updateBGM(); }
   } catch (e) {
     if(!frameErrShown){frameErrShown=true;try{toast('⚠ 描画エラーが発生しましたが、ゲームは継続します',2500);}catch(_){}if(window.console)console.error(e);}
   }
