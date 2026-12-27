@@ -713,18 +713,21 @@ const batchFor=k=>CFG.products[k].bulk?Math.floor(S.plank/CFG.products[k].cost):
 const buildings = {
   mill:   { id: 'mill',   name: '製材所',     x0: 290, x1: 560,  y: 1010, d: 110, t: 0, busy: 0, stockT: 0 },
   shop:   { id: 'shop',   name: '工房',    x0: 840, x1: 1110, y: 1010, d: 110, t: 0, busy: 0 },
-  market: { id: 'market', name: '市場', x0: 565, x1: 835,  y: 1250, d: 110, t: 0, busy: 0 }
+  market: { id: 'market', name: '市場', x0: 565, x1: 835,  y: 1490, d: 110, t: 0, busy: 0 }
 };
 const BL = Object.values(buildings);
 // 拠点の通路（初期位置→製材所・工房・市場）。樹木・岩はここに置かない
-const ROADS=[[700,850,700,1120],[400,1050,955,1050]];
+const ROADS=[[700,850,700,1400],[400,1050,955,1050]];
 function segDist(px,py,[ax,ay,bx,by]){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy)));return Math.hypot(px-ax-dx*t,py-ay-dy*t);}
 const nearHub=(x,y,m)=>BL.some(b=>x>b.x0-m&&x<b.x1+m&&y>b.y-b.d-m-40&&y<b.y+m)||ROADS.some(sg=>segDist(x,y,sg)<55)||dist(x,y,700,880)<130;
+// 自動化ベルトコンベアの経路（工房→市場は下がった市場へ接続）。樹木・岩はこの経路上に置かない
+const BELT_PATH={log:[[248,1092],[402,1092]],plank:[[575,1092],[828,1092]],furn:[[975,1092],[975,1422],[868,1422]]};
+const nearBelt=(x,y,m)=>Object.values(BELT_PATH).some(pts=>{for(let i=1;i<pts.length;i++)if(segDist(x,y,[pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]])<m)return true;return false;});
 
 const trees = [];
 (function placeTrees() {
   const put=(n,ok,gap,y1=830)=>{let tries=0,c=0;while(c<n&&tries++<40000){const x=rr(50,WORLD.w-50),y=rr(25,y1);
-    if(!ok(x,y)||nearHub(x,y,70)||trees.some(t=>dist(t.x,t.y,x,y)<gap))continue;
+    if(!ok(x,y)||nearHub(x,y,70)||nearBelt(x,y,92)||trees.some(t=>dist(t.x,t.y,x,y)<gap))continue;
     trees.push({x,y,logs:3,regrow:0,shake:0,s:rr(0.92,1.12),owner:null});c++;}};
   put(CFG.treesHub,(x,y)=>plotOf(x,y)==='base'&&dist(x,y,700,1080)<560,74,1420); // 拠点のすぐ周りを囲む樹木
   put(CFG.treesBase-CFG.treesHub,(x,y)=>plotOf(x,y)==='base'&&y>420,78,1420);
@@ -744,8 +747,8 @@ for (let y = -WORLD.border; y < WORLD.h + WORLD.border; y += 92) {
   }
 }
 
-const rocks = [[90,880],[520,905],[1080,860],[1330,960],[80,1330],[760,1210],[1300,1480],[250,1650],[980,1690],[640,420]]
-  .map(([x, y]) => ({ x, y, r: rr(14, 22) })).filter(o=>!nearHub(o.x,o.y,60)&&!trees.some(t=>dist(t.x,t.y,o.x,o.y)<50));
+const rocks = [[90,880],[520,905],[1080,860],[1330,960],[80,1330],[470,1330],[1300,1480],[250,1650],[980,1690],[640,420]]
+  .map(([x, y]) => ({ x, y, r: rr(14, 22) })).filter(o=>!nearHub(o.x,o.y,60)&&!nearBelt(o.x,o.y,72)&&!trees.some(t=>dist(t.x,t.y,o.x,o.y)<50));
 
 const deco = [];
 for (let i = 0; i < 2600; i++) {
@@ -3347,15 +3350,252 @@ function drawStockpile() {
   }
 }
 
+// ================= 森編：作業アニメーション（製材・工房・ベルトコンベア） =================
+// 見た目のみ。実際の在庫増減・生産レートは変更しない。
+// 製材中／製造中／材料があるときだけ動き、停止中・材料なしでは生産しているように見せない。
+let sawAngle=0,sawSpeed=0,convAlpha=1,frameDt=0,lastAnimT=0;
+const millActive=()=>!S.inTown&&(buildings.mill.busy>0||S.mill[S.area].stock>0||(toolOn('saw')&&S.log>0));
+const shopOrder=()=>S.artisan.order||S.manual;
+// ---- 作業アニメーション共通の描画部品（建物・アバターの質感に合わせた陰影・木目・接地影） ----
+const OUTLINE='rgba(58,38,20,.38)';
+function grainLine(x0,y0,x1,y1,col,w){ctx.strokeStyle=col;ctx.lineWidth=w||1.4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();ctx.lineCap='butt';}
+// 木の板（上面ハイライト＋木目＋側面の影＋輪郭）
+function woodBoard(x,y,w,h,base,light,dark){
+  box(x,y,w,h,base,2);
+  box(x,y,w,Math.max(2,h*.32),light,2);
+  box(x,y+h-Math.max(2,h*.3),w,Math.max(2,h*.3),dark,2);
+  grainLine(x+4,y+h*.45,x+w-5,y+h*.45,'rgba(122,79,40,.35)');
+  grainLine(x+7,y+h*.68,x+w-9,y+h*.68,'rgba(122,79,40,.28)');
+  ctx.strokeStyle=OUTLINE;ctx.lineWidth=1.4;rrect(x,y,w,h,2);ctx.stroke();
+}
+// 丸太（樹皮の縦筋＋切り口の年輪＋陰影）。中心(x,y)、長さlen、半径r
+function drawLogShape(x,y,len,r){
+  box(x-len/2,y-r,len,r*2,'#8c583a',r*.8);
+  box(x-len/2,y-r,len,r*.75,'#a8734c',r*.7);
+  box(x-len/2,y+r*.35,len,r*.65,'#5d3a22',r*.6);
+  for(let i=0;i<4;i++){const gx=x-len/2+6+i*(len-14)/3;
+    grainLine(gx,y-r*.55,gx+3,y+r*.5,'rgba(70,42,22,.45)',1.6);}
+  ell(x+len/2-1,y,r*.42,r,'#e8c184');ell(x+len/2-1,y,r*.28,r*.68,'#dcb078');
+  ctx.strokeStyle='rgba(154,107,61,.8)';ctx.lineWidth=1.2;
+  for(const k of[.55,.32]){ctx.beginPath();ctx.ellipse(x+len/2-1,y,r*.42*k,r*k,0,0,TAU);ctx.stroke();}
+  ell(x-len/2+1,y,r*.36,r*.92,'#c99a5e');ell(x-len/2+1,y,r*.18,r*.5,'#a87c46');
+  ctx.strokeStyle=OUTLINE;ctx.lineWidth=1.4;rrect(x-len/2,y-r,len,r*2,r*.8);ctx.stroke();
+}
+// 作業台（天板の板張り＋脚＋筋交い＋接地影）
+function workBench(bx,by,w){
+  ell(bx+w/2+4,by+30,w*.58,9,theme().shadow);
+  box(bx+8,by+9,11,21,'#6e4a2c',2);box(bx+w-19,by+9,11,21,'#6e4a2c',2);
+  box(bx+8,by+9,4,21,'#8a5f36');box(bx+w-19,by+9,4,21,'#8a5f36');
+  grainLine(bx+14,by+27,bx+w-14,by+13,'#5d3f24',4); // 筋交い
+  box(bx-3,by+3,w+6,9,'#77502f',3);               // 天板の側面
+  woodBoard(bx-3,by-3,w+6,9,'#9c6c3e','#c08c52','#77502f');
+  grainLine(bx+w/3,by-2,bx+w/3,by+5,'rgba(70,42,22,.4)',1.6);
+  grainLine(bx+2*w/3,by-2,bx+2*w/3,by+5,'rgba(70,42,22,.4)',1.6);
+}
+function drawMillWork(){
+  const active=millActive();
+  sawSpeed=lerp(sawSpeed,active?24:0,Math.min(1,frameDt*5));
+  sawAngle+=sawSpeed*frameDt;
+  const bx=492,by=1038; // 作業台（製材所の右前）
+  workBench(bx,by,104);
+  // モーター（冷却フィン＋端子箱＋銘板）
+  box(bx+50,by+12,34,17,'#46545c',3);box(bx+50,by+12,34,5,'#63737d',3);
+  for(let i=0;i<5;i++)box(bx+54+i*6,by+17,2.6,10,'#33414a');
+  box(bx+60,by+6,14,7,'#33414a',2);box(bx+63,by+8,8,3,'#f2c14e');
+  // 丸太を刃へ送り込む→板材になって右へ出る
+  const p=active?(time*.55)%1:0;
+  const hasLog=active||S.mill[S.area].stock>0||S.log>0;
+  if(hasLog&&p<.72){
+    const lx=bx+34+clamp(p/.72,0,1)*30;
+    drawLogShape(lx,by-11,62,9);
+  }
+  if(active&&p>=.72){ // 切り出された板材が山へ滑る
+    const t=(p-.72)/.28;
+    for(let i=0;i<2;i++)drawItem('plank',lerp(bx+84,618,t),lerp(by-14-i*8,1046-i*8,t)-Math.sin(t*Math.PI)*10);
+  }
+  // 電動ノコギリ（丸刃：歯＋金属の光沢＋中心ボルト）
+  const cx=bx+64,cy=by-26,r=23;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(sawAngle);
+  ctx.fillStyle='#aebac1';ctx.beginPath();
+  for(let i=0;i<24;i++){const a=i/24*TAU;ctx.lineTo(Math.cos(a)*(r+4),Math.sin(a)*(r+4));ctx.lineTo(Math.cos(a+.13)*r,Math.sin(a+.13)*r);}
+  ctx.closePath();ctx.fill();
+  ell(0,0,r-3,r-3,'#cfd9de');ell(-3,-4,r*.55,r*.4,'rgba(255,255,255,.55)');
+  ctx.strokeStyle='rgba(110,125,135,.65)';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.arc(0,0,r-8,0,TAU);ctx.stroke();
+  for(let i=0;i<4;i++){const a=i/4*TAU+.4;ell(Math.cos(a)*(r-13),Math.sin(a)*(r-13),2.4,2.4,'#8b979f');}
+  ell(0,0,5.5,5.5,'#5e6b72');ell(-1,-1,2,2,'#c3ced3');
+  ctx.restore();
+  // 刃カバー（赤＋ハイライト＋取っ手）
+  ctx.strokeStyle='#a93226';ctx.lineWidth=8;ctx.lineCap='round';
+  ctx.beginPath();ctx.arc(cx,cy,r+5,Math.PI*1.04,Math.PI*1.96);ctx.stroke();
+  ctx.strokeStyle='#e05a4a';ctx.lineWidth=3.4;
+  ctx.beginPath();ctx.arc(cx,cy,r+6.5,Math.PI*1.12,Math.PI*1.72);ctx.stroke();
+  ctx.lineCap='butt';
+  box(cx-11,cy-r-16,22,9,'#922b21',4);box(cx-11,cy-r-16,22,3.5,'#c0392b',3);
+  ell(cx,cy-r-11.5,3,3,'#f2c14e');
+  // おがくず（稼働中のみ：舞う粒＋台下の山）
+  ell(bx+72,by+29,20,5,'rgba(232,205,155,.85)');ell(bx+68,by+27,12,4,'rgba(246,225,180,.9)');
+  if(active)for(let i=0;i<9;i++){const q=(time*1.7+i/9)%1;
+    ctx.globalAlpha=(1-q)*.85;ell(cx+12+q*34,by-8-q*22+Math.sin(i*7)*4,2.2,2.2,'#f2d49b');}
+  ctx.globalAlpha=1;
+  // 成形後の板材の山（受取待ち板材の量を反映。稼働中は積み上がる様子も見せる）
+  ell(620,1064,34,7,theme().shadow);
+  const pile=clamp(Math.ceil(totalOut()/2),active?2:0,7);
+  for(let i=0;i<pile;i++)drawItem('plank',618+(i%2?3:-3),1054-i*8);
+  if(active&&p>.86){const t=(p-.86)/.14;drawItem('plank',618,1054-pile*8-(1-t)*26);} // 上から1枚落ちて積まれる
+}
+function drawShopWork(){
+  const order=shopOrder(),active=!!order;
+  const p=order?clamp(1-order.remaining/Math.max(.01,order.total||timeFor(order.product)),0,1):0;
+  // 山積みの丸太（製造に引き当て済みの材料＋製材待ち在庫を反映）
+  ell(792,1066,58,9,theme().shadow);
+  const logs=clamp(Math.ceil(((order?order.materials:0)+S.mill[S.area].stock)/2),active?3:0,6);
+  const rows=[[0,0],[1,0],[2,0],[0.5,1],[1.5,1],[1,2]];
+  for(let i=0;i<logs;i++)drawLogShape(758+rows[i][0]*34,1056-rows[i][1]*14,40,8.5);
+  // 作業台
+  const bx=884,by=1040;
+  workBench(bx,by,96);
+  drawItem('plank',bx+20,by-9);drawItem('plank',bx+20,by-16); // 台の上の板材
+  // 家具が少しずつ組み上がる（進捗に応じて部品が増える）
+  if(active){
+    const fx=bx+60,fy=by-3;
+    ell(fx,fy+3,26,5,'rgba(58,38,20,.30)');
+    if(p>.12){woodBoard(fx-17,fy-15,6,15,'#8a4f28','#a65f32','#6e3c1c');woodBoard(fx+11,fy-15,6,15,'#8a4f28','#a65f32','#6e3c1c');}
+    if(p>.38)woodBoard(fx-21,fy-22,42,8,'#a65f32','#c47c44','#7a4120');
+    if(p>.62){woodBoard(fx-21,fy-46,6,26,'#8a4f28','#a65f32','#6e3c1c');woodBoard(fx+15,fy-46,6,26,'#8a4f28','#a65f32','#6e3c1c');}
+    if(p>.84){woodBoard(fx-21,fy-48,42,9,'#a65f32','#c47c44','#7a4120');woodBoard(fx-21,fy-35,42,6,'#96602f','#b57a42','#6e3c1c');}
+    for(let i=0;i<6;i++){const q=(time*1.4+i/6)%1;
+      ctx.globalAlpha=(1-q)*.8;ell(fx-10+q*24,fy-26-q*18,2,2,'#f2d49b');}
+    ctx.globalAlpha=1;
+  }
+  // 職人（雇用時のみ表示。製造中はハンマーを振る。アバターと同じ頭身・質感）
+  if(S.artisan.hired){
+    const x=858,y=1064,bob=active?Math.abs(Math.sin(time*7))*2.4:Math.sin(time*1.6)*.8;
+    ell(x,y+2,18,6,'rgba(20,35,28,.4)');
+    // ブーツと脚
+    box(x-12,y-10,11,10,'#4a3222',3);box(x+1,y-10,11,10,'#4a3222',3);
+    box(x-11,y-24-bob*.4,9,15,'#3a4a63',3);box(x+2,y-24-bob*.4,9,15,'#3a4a63',3);
+    // 体（作業着＋前掛け＋ベルト）
+    box(x-14,y-52-bob,28,30,'#3e6b8a',8);
+    box(x-14,y-52-bob,28,9,'#4d7fa3',8);
+    box(x-10,y-44-bob,20,20,'#c8b088',4);           // 前掛け
+    box(x-10,y-44-bob,20,4,'#b09a70',3);
+    box(x-14,y-27-bob,28,5,'#2e3a42');              // ベルト
+    box(x-3,y-27-bob,6,5,'#f2c14e',1.5);
+    // 左腕（台に添える）
+    ctx.strokeStyle='#3e6b8a';ctx.lineWidth=8;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x-12,y-46-bob);ctx.lineTo(x-19,y-28-bob);ctx.stroke();
+    ell(x-19,y-26-bob,4.6,4.6,'#f2c894');
+    // 頭（顔＋帽子）
+    const hy=y-64-bob;
+    ell(x,hy,14,13,'#f2c894');ell(x-4,hy-4,6,5,'rgba(255,235,205,.7)');
+    ell(x-4.5,hy,1.9,2.5,'#33231a');ell(x+5.5,hy,1.9,2.5,'#33231a');
+    ctx.strokeStyle='rgba(120,70,40,.8)';ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.arc(x+1,hy+5,4,.15*Math.PI,.85*Math.PI);ctx.stroke();
+    ctx.fillStyle='#c0392b';ctx.beginPath();ctx.ellipse(x,hy-7,15,11,0,Math.PI,TAU);ctx.fill();
+    box(x+3,hy-10,17,5,'#922b21',2.5);box(x-15,hy-9,30,4,'#a93226',2);
+    ell(x,hy-17,3.4,3.4,'#e05a4a');
+    // 右腕＋ハンマー
+    const swing=active?Math.sin(time*7)*.85-.25:.55;
+    const hx=x+11,hy2=y-46-bob,ex=hx+Math.cos(swing)*24,ey=hy2+Math.sin(swing)*24;
+    ctx.strokeStyle='#3e6b8a';ctx.lineWidth=8;
+    ctx.beginPath();ctx.moveTo(hx,hy2);ctx.lineTo(ex,ey);ctx.stroke();
+    ell(ex,ey,4.8,4.8,'#f2c894');
+    ctx.save();ctx.translate(ex,ey);ctx.rotate(swing+.5);
+    box(-2.4,-16,4.8,19,'#8a5f36',2);box(-2.4,-16,1.8,19,'#a97a48');
+    box(-10,-24,20,9,'#7d8a90',2.5);box(-10,-24,20,3.5,'#a7b4ba',2);
+    box(6,-24,4,9,'#5e6b72',2);ctx.restore();
+    ctx.lineCap='butt';
+  }
+  // 完成品の山（選択中家具の在庫を反映）
+  ell(1030,1064,30,7,theme().shadow);
+  const done=clamp(S.inventory[S.selected]||0,0,4);
+  for(let i=0;i<done;i++)drawItem('furn',1028+(i%2?4:-4),1054-i*13);
+}
+// ベルトコンベア：自動化ONの区間だけ表示。材料・作業があるときだけ品物が流れる。
+// アバターが重なる間は半透明になり、当たり判定なしで通り抜けられる。
+function beltSegs(){
+  const segs=[];
+  if(toolOn('saw')){segs.push({pts:BELT_PATH.log,item:'log',flow:S.log>0||S.mill[S.area].stock>0});
+    segs.push({pts:BELT_PATH.plank,item:'plank',flow:millActive()||totalOut()>0});}
+  if(toolOn('craft'))segs.push({pts:BELT_PATH.furn,item:'furn',flow:!!shopOrder()||countFurniture()>0});
+  return segs;
+}
+function drawBelt(seg){
+  const pts=seg.pts;
+  let total=0;const lens=[];
+  for(let i=1;i<pts.length;i++){const l=dist(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]);lens.push(l);total+=l;}
+  const at=d=>{let r=d%total;if(r<0)r+=total;
+    for(let i=0;i<lens.length;i++){if(r<=lens[i]){const t=lens[i]?r/lens[i]:0;
+      return[lerp(pts[i][0],pts[i+1][0],t),lerp(pts[i][1],pts[i+1][1],t),
+             Math.atan2(pts[i+1][1]-pts[i][1],pts[i+1][0]-pts[i][0])];}r-=lens[i];}
+    const n=pts.length;return[pts[n-1][0],pts[n-1][1],0];};
+  const strokePath=(col,w,dy)=>{ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();
+    ctx.moveTo(pts[0][0],pts[0][1]+(dy||0));
+    for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]+(dy||0));ctx.stroke();};
+  ctx.lineJoin='round';ctx.lineCap='round';
+  // 接地影と脚（一定間隔の支柱＋足）
+  strokePath('rgba(20,35,28,.28)',30,10);
+  for(let d=26;d<total-10;d+=112){const[x,y,a]=at(d);
+    const px=Math.sin(a),py=-Math.cos(a);
+    for(const s of[-1,1]){const lx=x+px*11*s,ly=y+py*11*s;
+      box(lx-3,ly+4,6,15,'#4c565e',2);box(lx-3,ly+4,2.2,15,'#6b777f');
+      ell(lx,ly+20,7,2.6,'rgba(20,35,28,.35)');}
+    grainLine(x-px*11,y-py*11+13,x+px*11,y+py*11+13,'#3d464e',3.4);}
+  // フレーム（金属の側面＋上面レール）とベルト面
+  strokePath('#333b42',29,3);
+  strokePath('#4a545c',27,0);
+  strokePath('#5d686f',27,-4);
+  strokePath('#2e3438',19,-3);   // ベルト面
+  strokePath('#3a4147',19,-5);
+  // ベルトの継ぎ目・山形の滑り止め（流れているときだけ動く）
+  const off=seg.flow?(time*90)%34:0;
+  ctx.strokeStyle='rgba(16,20,24,.6)';ctx.lineWidth=3;
+  for(let d=-off;d<total;d+=34){const[x,y,a]=at(d+17);
+    ctx.beginPath();ctx.moveTo(x-Math.sin(a)*8,y-4+Math.cos(a)*8);ctx.lineTo(x+Math.sin(a)*8,y-4-Math.cos(a)*8);ctx.stroke();}
+  ctx.strokeStyle='rgba(190,205,215,.30)';ctx.lineWidth=2;
+  for(let d=-off+17;d<total;d+=34){const[x,y,a]=at(d);
+    const fx=Math.cos(a),fy=Math.sin(a),px=-Math.sin(a),py=Math.cos(a);
+    ctx.beginPath();
+    ctx.moveTo(x-fx*5-px*6,y-4-fy*5-py*6);ctx.lineTo(x+fx*3,y-4+fy*3);ctx.lineTo(x-fx*5+px*6,y-4-fy*5+py*6);
+    ctx.stroke();}
+  // ローラー（両端＋曲がり角：金属円盤＋ボルト）
+  const rollers=[pts[0],...pts.slice(1,-1),pts[pts.length-1]];
+  for(const[x,y]of rollers){
+    ell(x,y-3,10,10,'#98a4ab');ell(x-2,y-6,6,5,'rgba(255,255,255,.5)');
+    ell(x,y-3,6,6,'#6b777f');ell(x,y-3,2.6,2.6,'#39434a');ell(x-1,y-4,1.1,1.1,'#d7e0e5');}
+  // 流れる品物（影付き）
+  if(seg.flow){const io=(time*90)%68;
+    for(let d=io;d<total-6;d+=68){const[x,y]=at(d);
+      ell(x,y+1,17,4.5,'rgba(10,16,20,.4)');drawItem(seg.item,x,y-6);}}
+  ctx.lineCap='butt';
+}
+function drawConveyor(){
+  frameDt=clamp(time-lastAnimT,0,.05);lastAnimT=time;
+  const segs=beltSegs();if(!segs.length){convAlpha=1;return;}
+  const near=segs.some(s=>{for(let i=1;i<s.pts.length;i++)
+    if(segDist(player.x,player.y,[s.pts[i-1][0],s.pts[i-1][1],s.pts[i][0],s.pts[i][1]])<54)return true;return false;});
+  convAlpha=lerp(convAlpha,near?.32:1,Math.min(1,frameDt*8));
+  ctx.save();ctx.globalAlpha=convAlpha;
+  for(const s of segs)drawBelt(s);
+  ctx.restore();
+}
+
 // ================= アイテムとキャラクター =================
 function drawItem(type, x, y) {
   if (type === 'log') {
-    box(x - 14, y - 5, 28, 10, '#8c583a', 4); box(x - 14, y + 1, 28, 4, '#4d2e1c', 2);
-    ell(x + 13, y, 4, 5, '#e2b97e'); ell(x + 13, y, 1.6, 2, '#9a6b3d');
+    drawLogShape(x,y,30,6);
   } else if (type === 'plank') {
-    box(x - 15, y - 4, 30, 7, '#e9bd77', 1); box(x - 15, y + 1, 30, 2.5, '#b98546');
+    woodBoard(x-16,y-4,32,8,'#e9bd77','#f6d79b','#b98546');
+    box(x+11,y-4,5,8,'#dcb078',1.5); // 木口
   } else {
-    box(x - 11, y - 8, 22, 6, '#a65f32', 2); box(x - 9, y - 3, 4, 10, '#7a4120'); box(x + 5, y - 3, 4, 10, '#7a4120'); box(x - 11, y - 13, 4, 7, '#a65f32');
+    // 椅子（背もたれの桟＋座面＋脚、陰影付き）
+    woodBoard(x-12,y-16,5,12,'#96602f','#b57a42','#6e3c1c');
+    woodBoard(x-12,y-16,24,5,'#a65f32','#c47c44','#7a4120');
+    woodBoard(x-12,y-9,24,4,'#96602f','#b57a42','#6e3c1c');
+    woodBoard(x-13,y-5,26,6,'#b06a38','#cc8a4e','#7a4120');
+    box(x-11,y+1,4.5,8,'#7a4120',1.5);box(x+6.5,y+1,4.5,8,'#7a4120',1.5);
+    box(x-11,y+1,1.8,8,'#96602f');box(x+6.5,y+1,1.8,8,'#96602f');
   }
 }
 function drawStack(x, y, items) {
@@ -3574,6 +3814,7 @@ function render() {
   }
   if(!S.inTown){label(placeName(),700,738,24,'#fff6d8');label('🌲 '+world().trees.join('・'),700,764,13,'rgba(255,246,216,.92)');}
   if(!S.inTown)BL.forEach(drawGuide);
+  if(!S.inTown)drawConveyor(); // ベルトコンベア（地面の上・建物やアバターの下）
 
   // 全オブジェクトを足元のY座標で昇順ソートして描画
   const list = [];
@@ -3585,7 +3826,9 @@ function render() {
   if(!S.inTown)for (const t of activeTrees()) if (seen(t.x,t.y)) list.push({ y: t.y, f: allowed(S.area,t.x,t.y) ? () => drawTree(t) : () => { ctx.save(); ctx.globalAlpha = .38; drawTreeShape(t.x, t.y, t.s, 0); ctx.restore(); } });
   if(!S.inTown)for (const r of rocks) if (seen(r.x, r.y)) list.push({ y: r.y, f: () => drawRock(r) });
   if(!S.inTown){for (const b of BL) list.push({ y: b.y, f: () => drawBuilding(b) });
-  list.push({ y: buildings.mill.y + 25, f: drawStockpile });}
+  list.push({ y: buildings.mill.y + 25, f: drawStockpile });
+  list.push({ y: buildings.mill.y + 34, f: drawMillWork });
+  list.push({ y: buildings.shop.y + 34, f: drawShopWork });}
 
   if(!S.inTown)workerGroups().forEach(([w,m]) => list.push({ y: w.y, f: () => { drawCharacter(w, false); if (m > 1) label('×' + m, w.x, w.y - 92, 14, '#fff27a'); } }));
   list.push({ y: player.y, f: () => drawCharacter(player, true) });
